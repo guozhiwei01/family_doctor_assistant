@@ -1,5 +1,9 @@
 # 家庭医生助手：业务与技术架构概览
 
+> 相关配套文档：
+> - API：`docs/api.md`
+> - 运行与排障：`docs/runbook.md`
+
 ## 1. 业务定位（What）
 “家庭医生助手”是一个面向大众健康咨询的对话式应用，提供：
 - 常见症状的初步分析与健康建议
@@ -60,20 +64,7 @@
 
 ## 4. 接口设计（API）
 
-### 4.1 非流式
-`POST /api/v1/chat`
-- Request JSON：
-  - `message`: string（必填）
-  - `session_id`: string | null（可选）
-- Response JSON：
-  - `reply`: string
-  - `session_id`: string | null
-
-### 4.2 流式
-`POST /api/v1/chat/stream`
-- Request JSON：同上
-- Response：`text/plain`（chunked streaming）
-  - 前端通过 `response.body.getReader()` 逐块读取并追加到 UI
+接口契约与示例请见：`docs/api.md`。
 
 ## 5. 配置与运行（Config & Run）
 
@@ -88,14 +79,7 @@
   - （可选）`LLM_API_KEY=local-api-key`
 
 ### 5.2 启动
-- 后端：
-  - `cd backend`
-  - `python -m uvicorn app.main:app --reload --port 8000`
-  - 或显式指定 env：`python -m uvicorn app.main:app --reload --port 8000 --env-file ../.env`
-- 前端：
-  - `cd frontend`
-  - `python3 -m http.server 4173`
-  - 浏览器打开 `http://127.0.0.1:4173`
+更完整的启动与排障步骤请见：`docs/runbook.md`。
 
 ## 6. 会话与上下文（Session）
 当前 `session_id` 作为客户端标识透传到后端元信息中；是否“真实记忆上下文”取决于 LLM/链路是否接入对话历史存储（现阶段以单轮为主，可扩展为多轮记忆）。

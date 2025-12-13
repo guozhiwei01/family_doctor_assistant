@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 from inspect import signature
 from typing import Any
+from urllib.parse import urlparse
 
 from typing import TYPE_CHECKING
 
@@ -45,6 +46,31 @@ def create_chat_llm(*, model: str, temperature: float, streaming: bool = False) 
     params = set(signature(ChatOpenAI).parameters.keys())
     kwargs: dict[str, Any] = {"model": model, "temperature": temperature}
 
+    def _is_local_base_url(value: str | None) -> bool:
+        if not value:
+            return False
+        try:
+            parsed = urlparse(value)
+        except Exception:
+            return False
+        host = (parsed.hostname or "").lower()
+        return host in {"localhost", "127.0.0.1", "::1"} or host.startswith("127.")
+
+    # When pointing to a local OpenAI-compatible server, ignore proxy env vars.
+    # Some environments set a SOCKS proxy globally which causes httpx to raise
+    # "socksio not installed" before we even attempt a local connection.
+    if _is_local_base_url(base_url):
+        try:
+            import httpx  # type: ignore
+
+            if "http_client" in params:
+                kwargs["http_client"] = httpx.Client(trust_env=False)
+            if "http_async_client" in params:
+                kwargs["http_async_client"] = httpx.AsyncClient(trust_env=False)
+        except Exception:
+            # If httpx isn't available or the ctor args differ, fall back to defaults.
+            pass
+
     if "api_key" in params:
         kwargs["api_key"] = api_key
     elif "openai_api_key" in params:
@@ -59,7 +85,23 @@ def create_chat_llm(*, model: str, temperature: float, streaming: bool = False) 
     if "streaming" in params:
         kwargs["streaming"] = streaming
 
-    llm = ChatOpenAI(**kwargs)
+    try:
+        llm = ChatOpenAI(**kwargs)
+    except ImportError as exc:
+        # As a last resort, disable proxy env vars if a SOCKS proxy is configured
+        # but dependencies are missing (common in sandboxed environments).
+        if "socksio" not in str(exc).lower():
+            raise
+        try:
+            import httpx  # type: ignore
+
+            if "http_client" in params:
+                kwargs["http_client"] = httpx.Client(trust_env=False)
+            if "http_async_client" in params:
+                kwargs["http_async_client"] = httpx.AsyncClient(trust_env=False)
+            llm = ChatOpenAI(**kwargs)
+        except Exception:
+            raise exc
 
     # Some versions may ignore the streaming kwarg; enforce the flag on the instance.
     if streaming and not getattr(llm, "streaming", False):
