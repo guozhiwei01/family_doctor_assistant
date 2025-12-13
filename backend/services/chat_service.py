@@ -80,8 +80,17 @@ async def generate_reply(message: str, session_id: str | None = None) -> tuple[s
         metadata = {"session_id": session_id, "source": "missing_api_key"}
         return fallback, metadata
 
-    chain = get_chat_chain(streaming=False)
-    output = await chain.ainvoke({"user_message": message})
+    try:
+        chain = get_chat_chain(streaming=False)
+        output = await chain.ainvoke({"user_message": message})
+    except Exception as exc:
+        fallback = (
+            "后端调用模型失败：请检查本地模型服务是否在运行（例如 `LLM_BASE_URL` 指向的地址），"
+            "以及环境中是否设置了 SOCKS 代理但缺少依赖。错误信息："
+            f"{type(exc).__name__}: {exc}"
+        )
+        metadata = {"session_id": session_id, "source": "llm_error"}
+        return fallback, metadata
     model_name = _get_model_name()
     metadata = {
         "session_id": session_id,
@@ -111,13 +120,18 @@ async def stream_reply(
         metadata = {"session_id": session_id, "source": "missing_api_key"}
         return generator(), metadata
 
-    chain = get_chat_chain(streaming=True)
-
     async def generator() -> AsyncIterator[str]:
-        async for chunk in chain.astream({"user_message": message}):
-            # chunk can be an AIMessageChunk; stream only the textual content
-            text = getattr(chunk, "content", None)
-            yield text if text is not None else str(chunk)
+        try:
+            chain = get_chat_chain(streaming=True)
+            async for chunk in chain.astream({"user_message": message}):
+                text = getattr(chunk, "content", None)
+                yield text if text is not None else str(chunk)
+        except Exception as exc:
+            yield (
+                "后端调用模型失败：请检查本地模型服务是否在运行（例如 `LLM_BASE_URL` 指向的地址），"
+                "以及环境中是否设置了 SOCKS 代理但缺少依赖。错误信息："
+                f"{type(exc).__name__}: {exc}"
+            )
 
     model_name = _get_model_name()
     metadata = {

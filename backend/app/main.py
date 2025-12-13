@@ -40,4 +40,4 @@ async def chat_stream_endpoint(payload: ChatRequest):
             # yield as plain text chunks; frontend accumulates
             yield chunk
 
-    return StreamingResponse(streamer(), media_type="text/plain")
+    return StreamingResponse(streamer(), media_type="text/plain; charset=utf-8")
