@@ -352,14 +352,49 @@
           if (!reader) throw new Error("浏览器不支持流式读取");
 
           const decoder = new TextDecoder();
+          let buffer = "";
+
+          const handleChunk = (chunk) => {
+            buffer += chunk;
+            const blocks = buffer.split("\n\n");
+            buffer = blocks.pop() || "";
+
+            for (const block of blocks) {
+              const lines = block.split("\n").filter(Boolean);
+              const eventLine = lines.find((l) => l.startsWith("event:"));
+              const dataLine = lines.find((l) => l.startsWith("data:"));
+              if (!eventLine || !dataLine) continue;
+
+              const event = eventLine.replace("event:", "").trim();
+              let data;
+              try {
+                data = JSON.parse(dataLine.replace("data:", "").trim());
+              } catch {
+                data = {};
+              }
+
+              if (event === "delta" && data.content) {
+                targetMsg.content += data.content;
+                scrollToBottom();
+              }
+              if (event === "meta") {
+                targetMsg.meta = data;
+              }
+              if (event === "done") {
+                targetMsg.done = true;
+              }
+            }
+          };
+
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
             const text = decoder.decode(value, { stream: true });
-            targetMsg.content += text;
-            scrollToBottom();
+            handleChunk(text);
           }
-          targetMsg.content += decoder.decode(); // flush
+          // flush remaining buffered bytes and parse trailing block
+          const tail = decoder.decode();
+          if (tail) handleChunk(tail);
         };
 
         const send = async () => {

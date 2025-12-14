@@ -1,43 +1,58 @@
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
-from fastapi.responses import StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 
-from .models import ChatRequest, ChatResponse
-from services.chat_service import generate_reply
-from services.chat_service import stream_reply
-from services.env_loader import load_env_file
+from app.config import get_settings
+from app.middleware.request_id import RequestIdMiddleware
+from app.routers import chat, kb, ws
+from app.services.llm_client import LLMClient
+from app.services.env_loader import load_env_file
 
 # Load repo-level .env if present (does not override existing environment vars).
 load_env_file()
 
-app = FastAPI(title="Family Doctor Assistant API", version="0.1.0")
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-@app.post("/api/v1/chat", response_model=ChatResponse)
-async def chat_endpoint(payload: ChatRequest) -> ChatResponse:
-    reply, meta = await generate_reply(payload.message, payload.session_id)
-    return ChatResponse(reply=reply, session_id=meta.get("session_id"))
-
-
-@app.post("/api/v1/chat/stream")
-async def chat_stream_endpoint(payload: ChatRequest):
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     """
-    Stream assistant reply token-by-token.
-    Returns a plain text streaming response.
+    Initialize shared resources (settings, clients, stores) and clean them up.
+    Additional components (embedder, metrics, etc.) can be attached to app.state.
     """
 
-    async def streamer():
-        stream, meta = await stream_reply(payload.message, payload.session_id)
-        async for chunk in stream:
-            # yield as plain text chunks; frontend accumulates
-            yield chunk
+    settings = getattr(app.state, "settings", None) or get_settings()
+    app.state.settings = settings
+    if getattr(app.state, "llm_client", None) is None:
+        app.state.llm_client = LLMClient(settings)
 
-    return StreamingResponse(streamer(), media_type="text/plain; charset=utf-8")
+    yield
+
+    llm_client = getattr(app.state, "llm_client", None)
+    close = getattr(llm_client, "aclose", None)
+    if callable(close):
+        await close()
+
+
+def create_app() -> FastAPI:
+    application = FastAPI(
+        title="Family Doctor Assistant API",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    application.add_middleware(RequestIdMiddleware)
+    application.include_router(chat.router, prefix="/api/v1")
+    application.include_router(kb.router, prefix="/api/v1")
+    application.include_router(ws.router)
+    return application
+
+
+app = create_app()

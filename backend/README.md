@@ -1,39 +1,34 @@
 # 家庭医生助手后端
 
-基于 FastAPI + Pydantic + LangChain 的后端骨架，提供 `/api/v1/chat` 聊天接口。
+基于 FastAPI 的 LLM 网关（默认对接 LM Studio 的 OpenAI 兼容接口）。
 
 ## 环境准备
 - Python 3.11+ 推荐
-- 安装虚拟环境：`python -m venv .venv && source .venv/bin/activate`
+- 虚拟环境：`python -m venv .venv && source .venv/bin/activate`
 - 安装依赖：`pip install -r requirements.txt`
-- 二选一配置模型：
-  - 使用本地大模型（OpenAI 兼容接口）：设置 `LLM_BASE_URL`（例如 `http://127.0.0.1:1234/v1`）和 `LLM_MODEL`
-  - 使用 OpenAI：设置 `OPENAI_API_KEY`
-- 后端启动时会尝试加载仓库根目录的 `.env`（不覆盖已有变量）；也可在运行 `uvicorn` 时使用 `--env-file ../.env`
+- 配置 `.env`（参考仓库根目录 `.env.example`）：
+  - `LLM_BASE_URL`、`LLM_MODEL`、`LLM_API_KEY`（本地 LM Studio 默认 `lm-studio`）
+  - `LLM_TIMEOUT`、`LLM_MAX_RETRIES`
+  - （可选）`ENABLE_RAG`、`ENABLE_TOOLS`、`DATA_DIR`
 
 ## 运行
-- 开发模式启动：`uvicorn app.main:app --reload --port 8000`
-- 接口示例：
-  ```bash
-  curl -X POST http://localhost:8000/api/v1/chat \
-    -H "Content-Type: application/json" \
-    -d '{"message": "头痛怎么办？", "session_id": "demo-123"}'
-  ```
-  未配置 `OPENAI_API_KEY` 且未配置 `LLM_BASE_URL` 时会返回缺少配置的提示；配置后将通过 LangChain + ChatOpenAI 返回模型回答。
+- 在 `backend/` 下启动：`python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000`
+- 交互文档：`http://127.0.0.1:8000/docs`
+- 响应头自动附带 `X-Request-ID` 便于链路追踪。
 
-## 本地模型（127.0.0.1:1234）配置示例
-- 设置环境变量（也可参考根目录 `.env.example`）：
-  - `LLM_BASE_URL=http://127.0.0.1:1234/v1`
-  - `LLM_MODEL=<你的模型ID>`
-- 模型 ID 通常可通过以下接口查看：
-  - `curl http://127.0.0.1:1234/v1/models`
+## API 摘要
+- `POST /api/v1/chat`：返回 `ChatResponse`，`meta` 包含 `request_id/model/provider/latency_ms`
+- `POST /api/v1/chat/stream`：`text/event-stream`，事件顺序 `meta` → 多个 `delta` → `done`
+  - `meta`: `{request_id, model, provider}`
+  - `delta`: `{content}`，逐段文本
+  - `done`: `{latency_ms}`
+- 前端需用 `fetch + ReadableStream` 解析 SSE；原生 `EventSource` 不支持 POST/自定义 header。
 
-## 项目结构
-- `app/main.py`：FastAPI 应用入口与路由。
-- `app/models.py`：Pydantic 请求/响应模型。
-- `services/chat_service.py`：封装 LangChain 对话调用的服务层（内置 ChatPromptTemplate + ChatOpenAI + StrOutputParser）。
-- `requirements.txt`：项目依赖。
-
-## 下一步
-- 按业务需求调整 Prompt/模型或接入工具；可在 `.env.example` 中记录所需环境变量。
-- 添加单元测试与运行脚本，确保接口契约稳定。
+## 目录速览
+- `app/main.py`：FastAPI 入口，lifespan 初始化 settings/LLM 客户端与路由。
+- `app/config.py`：Pydantic Settings，加载 `.env`。
+- `app/routers/`：按模块拆分的路由（chat/kb/ws）。
+- `app/schemas/`：请求/响应模型。
+- `app/services/`：`LLMClient` 与对话服务。
+- `app/middleware/request_id.py`：请求 ID 透传 + 结构化日志。
+- `docs/runbook.md`：本地运行、curl 验证与排障说明。
