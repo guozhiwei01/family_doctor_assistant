@@ -12,9 +12,17 @@ from pathlib import Path
 
 
 def load_env_file(filename: str = ".env") -> None:
-    repo_root = Path(__file__).resolve().parents[2]
-    env_path = repo_root / filename
-    if not env_path.exists():
+    current = Path(__file__).resolve()
+    env_path: Path | None = None
+
+    # Walk up the tree to find the first matching .env file (repo root by default).
+    for parent in [current.parent, *current.parents]:
+        candidate = parent / filename
+        if candidate.exists():
+            env_path = candidate
+            break
+
+    if env_path is None:
         return
 
     for line in env_path.read_text(encoding="utf-8").splitlines():
