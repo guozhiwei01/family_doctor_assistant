@@ -17,7 +17,7 @@ class _FakeLLMClient:
     def resolve_model(self, override: str | None) -> str:
         return override or "fake-model"
 
-    async def chat(self, messages, *, stream, model, temperature, max_tokens, request_id):
+    async def chat(self, messages, *, stream, model, temperature, max_tokens, request_id, images=None):
         if stream:
             async def generator():
                 yield "hello "

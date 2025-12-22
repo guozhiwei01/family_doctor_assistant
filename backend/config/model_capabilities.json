@@ -1,0 +1,16 @@
+{
+  "providers": {
+    "gemini": { "supports_images": true },
+    "lmstudio": { "supports_images": false },
+    "openai": { "supports_images": false }
+  },
+  "models": {
+    "gemini": {
+      "models/gemini-3-flash-preview": { "supports_images": true },
+      "models/gemini-3-pro-preview": { "supports_images": true }
+    },
+    "lmstudio": {
+      "meta-llama-3.1-8b-instruct:2": { "supports_images": false }
+    }
+  }
+}

@@ -1,0 +1,20 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException, Request
+
+from app.services.model_capabilities import get_capabilities
+
+router = APIRouter(prefix="/capabilities", tags=["capabilities"])
+
+
+def _require_settings(request: Request):
+    settings = getattr(request.app.state, "settings", None)
+    if settings is None:
+        raise HTTPException(status_code=500, detail="Settings not initialized")
+    return settings
+
+
+@router.get("")
+async def capabilities(request: Request) -> dict:
+    settings = _require_settings(request)
+    return get_capabilities(settings)

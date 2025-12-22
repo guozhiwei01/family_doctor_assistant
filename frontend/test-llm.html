@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>多提供商 LLM 测试</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .status {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        
+        .status-item {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        
+        .status-success {
+            background: #d4edda;
+            color: #155724;
+        }
+        
+        .status-info {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+        
+        .provider-select {
+            margin-bottom: 20px;
+        }
+        
+        .provider-select label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+        
+        .provider-select select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            background: white;
+            cursor: pointer;
+            transition: border-color 0.3s;
+        }
+        
+        .provider-select select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .input-group {
+            margin-bottom: 20px;
+        }
+        
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 500;
+        }
+        
+        .input-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+            resize: vertical;
+            min-height: 100px;
+            transition: border-color 0.3s;
+        }
+        
+        .input-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 10px;
+        }
+        
+        button {
+            flex: 1;
+            padding: 14px;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-primary:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+        
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+        
+        .btn-secondary:hover {
+            background: #e0e0e0;
+        }
+        
+        .response {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            display: none;
+        }
+        
+        .response.show {
+            display: block;
+        }
+        
+        .response h3 {
+            margin-bottom: 10px;
+            color: #333;
+            font-size: 16px;
+        }
+        
+        .response-content {
+            color: #555;
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+        
+        .error {
+            background: #f8d7da;
+            border-left-color: #dc3545;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 10px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .meta-info {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #ddd;
+            font-size: 12px;
+            color: #888;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 多提供商 LLM 测试</h1>
+        <p class="subtitle">支持 Google Gemini、OpenAI 和 LM Studio</p>
+        
+        <div class="status">
+            <div class="status-item status-success">✓ 后端已启动</div>
+            <div class="status-item status-info" id="currentProvider">当前: Gemini</div>
+        </div>
+        
+        <div class="provider-select">
+            <label for="provider">选择 LLM 提供商:</label>
+            <select id="provider">
+                <option value="gemini" selected>Google Gemini (当前配置)</option>
+                <option value="openai">OpenAI (需配置 API Key)</option>
+                <option value="lmstudio">LM Studio (需本地运行)</option>
+            </select>
+            <p style="margin-top: 8px; font-size: 12px; color: #666;">
+                注意: 切换提供商需要修改 .env 文件并重启服务
+            </p>
+        </div>
+        
+        <div class="input-group">
+            <label for="message">输入您的问题:</label>
+            <textarea id="message" placeholder="例如: 用一句话介绍肾脏的功能"></textarea>
+        </div>
+        
+        <div class="button-group">
+            <button class="btn-primary" onclick="sendMessage(false)">
+                发送 (非流式)
+            </button>
+            <button class="btn-primary" onclick="sendMessage(true)">
+                发送 (流式)
+            </button>
+            <button class="btn-secondary" onclick="clearResponse()">
+                清除
+            </button>
+        </div>
+        
+        <div class="response" id="response">
+            <h3 id="responseTitle">响应:</h3>
+            <div class="response-content" id="responseContent"></div>
+            <div class="meta-info" id="metaInfo"></div>
+        </div>
+    </div>
+    
+    <script>
+        const API_BASE = 'http://127.0.0.1:8000/api/v1';
+        
+        async function sendMessage(streaming) {
+            const message = document.getElementById('message').value.trim();
+            if (!message) {
+                alert('请输入问题');
+                return;
+            }
+            
+            const responseDiv = document.getElementById('response');
+            const responseContent = document.getElementById('responseContent');
+            const responseTitle = document.getElementById('responseTitle');
+            const metaInfo = document.getElementById('metaInfo');
+            const buttons = document.querySelectorAll('button');
+            
+            // Disable buttons
+            buttons.forEach(btn => btn.disabled = true);
+            
+            // Show loading
+            responseDiv.classList.remove('error');
+            responseDiv.classList.add('show');
+            responseTitle.innerHTML = '响应: <span class="loading"></span>';
+            responseContent.textContent = '正在请求...';
+            metaInfo.textContent = '';
+            
+            try {
+                if (streaming) {
+                    await handleStreamingResponse(message, responseContent, metaInfo);
+                } else {
+                    await handleNormalResponse(message, responseContent, metaInfo);
+                }
+                responseTitle.textContent = '响应:';
+            } catch (error) {
+                responseDiv.classList.add('error');
+                responseTitle.textContent = '错误:';
+                responseContent.textContent = error.message;
+                metaInfo.textContent = '';
+            } finally {
+                buttons.forEach(btn => btn.disabled = false);
+            }
+        }
+        
+        async function handleNormalResponse(message, contentEl, metaEl) {
+            const response = await fetch(`${API_BASE}/chat`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ message })
+            });
+            
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.detail || '请求失败');
+            }
+            
+            const data = await response.json();
+            contentEl.textContent = data.reply;
+            
+            if (data.meta) {
+                metaEl.textContent = `模型: ${data.meta.model} | 提供商: ${data.meta.provider} | 延迟: ${data.meta.latency_ms}ms`;
+            }
+        }
+        
+        async function handleStreamingResponse(message, contentEl, metaEl) {
+            const response = await fetch(`${API_BASE}/chat/stream`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ message })
+            });
+            
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.detail || '请求失败');
+            }
+            
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            let fullContent = '';
+            let meta = null;
+            
+            contentEl.textContent = '';
+            
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n\n');
+                buffer = lines.pop();
+                
+                for (const line of lines) {
+                    if (!line.trim()) continue;
+                    
+                    const eventMatch = line.match(/^event: (.+)$/m);
+                    const dataMatch = line.match(/^data: (.+)$/m);
+                    
+                    if (eventMatch && dataMatch) {
+                        const event = eventMatch[1];
+                        const data = JSON.parse(dataMatch[1]);
+                        
+                        if (event === 'meta') {
+                            meta = data;
+                        } else if (event === 'delta') {
+                            fullContent += data.content;
+                            contentEl.textContent = fullContent;
+                        } else if (event === 'done') {
+                            if (meta) {
+                                metaEl.textContent = `模型: ${meta.model} | 提供商: ${meta.provider} | 延迟: ${data.latency_ms}ms`;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        
+        function clearResponse() {
+            document.getElementById('response').classList.remove('show');
+            document.getElementById('message').value = '';
+        }
+        
+        // Update provider display
+        document.getElementById('provider').addEventListener('change', function(e) {
+            const providerNames = {
+                'gemini': 'Gemini',
+                'openai': 'OpenAI',
+                'lmstudio': 'LM Studio'
+            };
+            document.getElementById('currentProvider').textContent = 
+                `选择: ${providerNames[e.target.value]}`;
+        });
+    </script>
+</body>
+</html>

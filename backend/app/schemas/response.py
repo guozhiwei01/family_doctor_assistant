@@ -14,3 +14,17 @@ class ChatResponse(BaseModel):
     reply: str = Field(..., description="Assistant response text.")
     session_id: str | None = Field(default=None, description="Session identifier echoed back.")
     meta: ChatMeta = Field(..., description="Metadata for tracing and observability.")
+
+
+class ChatHistoryItem(BaseModel):
+    id: int
+    session_id: str | None = None
+    user_message: str
+    assistant_message: str
+    model: str | None = None
+    provider: str | None = None
+    created_at: str
+
+
+class ChatHistoryResponse(BaseModel):
+    items: list[ChatHistoryItem]

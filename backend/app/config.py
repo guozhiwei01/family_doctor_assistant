@@ -10,14 +10,41 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
+    # Provider selection: openai, lmstudio, gemini
+    llm_provider: str = Field(default="lmstudio", alias="LLM_PROVIDER")
+    
+    # Common settings
+    llm_timeout: float = Field(default=30.0, alias="LLM_TIMEOUT", gt=0)
+    llm_max_retries: int = Field(default=2, alias="LLM_MAX_RETRIES", ge=0)
+    
+    # OpenAI configuration
+    openai_api_key: str | None = Field(default=None, alias="OPENAI_API_KEY")
+    openai_model: str = Field(default="gpt-4o-mini", alias="OPENAI_MODEL")
+    
+    # LM Studio / Local OpenAI-compatible configuration
     llm_base_url: str | None = Field(default=None, alias="LLM_BASE_URL")
     llm_model: str | None = Field(default=None, alias="LLM_MODEL")
     llm_api_key: str = Field(default="lm-studio", alias="LLM_API_KEY")
-    llm_timeout: float = Field(default=30.0, alias="LLM_TIMEOUT", gt=0)
-    llm_max_retries: int = Field(default=2, alias="LLM_MAX_RETRIES", ge=0)
+    
+    # Google Gemini configuration
+    gemini_api_key: str | None = Field(default=None, alias="GEMINI_API_KEY")
+    gemini_model: str = Field(default="models/gemini-3-flash-preview", alias="GEMINI_MODEL")
+
+    # Model capability configuration
+    model_capabilities_path: Path = Field(
+        default=REPO_ROOT / "backend" / "config" / "model_capabilities.json",
+        alias="MODEL_CAPABILITIES_PATH",
+    )
+    
+    # Feature flags
     enable_rag: bool = Field(default=False, alias="ENABLE_RAG")
     enable_tools: bool = Field(default=False, alias="ENABLE_TOOLS")
     data_dir: Path = Field(default=REPO_ROOT / "data", alias="DATA_DIR")
+    db_path: Path = Field(default=REPO_ROOT / "backend" / "data" / "app.db", alias="DB_PATH")
+
+    # Auth token settings
+    auth_token_secret: str = Field(default="dev-secret", alias="AUTH_TOKEN_SECRET")
+    auth_token_ttl_seconds: int = Field(default=86400, alias="AUTH_TOKEN_TTL_SECONDS", ge=60)
 
     model_config = SettingsConfigDict(
         env_file=REPO_ROOT / ".env",

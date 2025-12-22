@@ -5,13 +5,15 @@ import time
 import uuid
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from app.observability.logger import log_event
-from app.schemas import ChatMeta, ChatRequest, ChatResponse
+from app.schemas import ChatHistoryResponse, ChatMeta, ChatRequest, ChatResponse
 from app.services import chat_service
-from app.services.llm_client import LLMClient, LLMClientError
+from app.services.llm_client import LLMCapabilityError, LLMClient, LLMClientError
+from app.services.db import insert_chat, list_chats
+from app.routers.deps import require_auth_phone
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -38,8 +40,16 @@ def _sse(event: str, data: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
+def _coalesce_reply(chunks: list[str]) -> str:
+    return "".join(chunks)
+
+
 @router.post("", response_model=ChatResponse)
-async def chat(payload: ChatRequest, request: Request) -> ChatResponse:
+async def chat(
+    payload: ChatRequest,
+    request: Request,
+    auth_phone: str = Depends(require_auth_phone),
+) -> ChatResponse:
     settings = _require_settings(request)
     llm_client = _require_llm_client(request)
     request_id = _get_request_id(request)
@@ -52,6 +62,8 @@ async def chat(payload: ChatRequest, request: Request) -> ChatResponse:
             settings=settings,
             llm_client=llm_client,
         )
+    except LLMCapabilityError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except LLMClientError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
@@ -61,6 +73,15 @@ async def chat(payload: ChatRequest, request: Request) -> ChatResponse:
         model=meta.get("model"),
         provider=meta.get("provider", "lmstudio"),
         latency_ms=round(latency_ms, 2),
+    )
+    insert_chat(
+        settings,
+        phone=auth_phone,
+        session_id=payload.session_id,
+        user_message=payload.message,
+        assistant_message=reply,
+        model=meta.get("model"),
+        provider=meta.get("provider", "lmstudio"),
     )
     log_event(
         "chat.completed",
@@ -72,11 +93,17 @@ async def chat(payload: ChatRequest, request: Request) -> ChatResponse:
 
 
 @router.post("/stream")
-async def chat_stream(payload: ChatRequest, request: Request):
+async def chat_stream(
+    payload: ChatRequest,
+    request: Request,
+    auth_phone: str = Depends(require_auth_phone),
+):
     settings = _require_settings(request)
     llm_client = _require_llm_client(request)
     request_id = _get_request_id(request)
     start = time.perf_counter()
+
+    print(f"[DEBUG] Stream request received: {payload.message[:50]}...")
 
     try:
         stream, meta = await chat_service.stream_reply(
@@ -85,7 +112,11 @@ async def chat_stream(payload: ChatRequest, request: Request):
             settings=settings,
             llm_client=llm_client,
         )
+        print(f"[DEBUG] Got stream object: {type(stream)}")
+    except LLMCapabilityError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except LLMClientError as exc:
+        print(f"[DEBUG] LLMClientError: {exc}")
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     meta_event = {
@@ -95,11 +126,34 @@ async def chat_stream(payload: ChatRequest, request: Request):
     }
 
     async def event_stream():
+        print("[DEBUG] Starting event_stream generator")
         yield _sse("meta", meta_event)
-        async for chunk in stream:
-            if chunk:
-                yield _sse("delta", {"content": chunk})
+        print("[DEBUG] Sent meta event")
+        
+        collected: list[str] = []
+        chunk_count = 0
+        try:
+            async for chunk in stream:
+                if chunk:
+                    chunk_count += 1
+                    collected.append(chunk)
+                    print(f"[DEBUG] Chunk {chunk_count}: {chunk[:30] if len(chunk) > 30 else chunk}")
+                    yield _sse("delta", {"content": chunk})
+        except Exception as e:
+            print(f"[DEBUG] Error in stream: {e}")
+            yield _sse("delta", {"content": f"\n\n[Error: {e}]"})
+        
         latency_ms = (time.perf_counter() - start) * 1000
+        print(f"[DEBUG] Stream complete. Total chunks: {chunk_count}, Latency: {latency_ms:.2f}ms")
+        insert_chat(
+            settings,
+            phone=auth_phone,
+            session_id=payload.session_id,
+            user_message=payload.message,
+            assistant_message=_coalesce_reply(collected),
+            model=meta.get("model"),
+            provider=meta.get("provider", "lmstudio"),
+        )
         yield _sse("done", {"latency_ms": round(latency_ms, 2)})
         log_event(
             "chat.stream.completed",
@@ -109,3 +163,15 @@ async def chat_stream(payload: ChatRequest, request: Request):
         )
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+
+@router.get("/history", response_model=ChatHistoryResponse)
+async def chat_history(
+    request: Request,
+    limit: int = 50,
+    offset: int = 0,
+    auth_phone: str = Depends(require_auth_phone),
+) -> ChatHistoryResponse:
+    settings = _require_settings(request)
+    items = list_chats(settings, phone=auth_phone, limit=min(limit, 200), offset=max(offset, 0))
+    return ChatHistoryResponse(items=items)

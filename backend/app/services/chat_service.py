@@ -5,7 +5,8 @@ from typing import Any
 
 from app.config import Settings
 from app.schemas.request import ChatOptions, ChatRequest
-from app.services.llm_client import LLMClient
+from app.services.llm_client import LLMCapabilityError, LLMClient, create_llm_client
+from app.services.model_capabilities import supports_images
 
 DEFAULT_TEMPERATURE = 0.3
 
@@ -22,6 +23,37 @@ def _resolve_temperature(options: ChatOptions) -> float:
     return options.temperature if options.temperature is not None else DEFAULT_TEMPERATURE
 
 
+def _get_client_for_provider(
+    options: ChatOptions,
+    settings: Settings,
+    default_client: LLMClient
+) -> LLMClient:
+    """Get appropriate LLM client based on provider in options."""
+    if options.provider:
+        # Map frontend provider names to backend provider enum
+        provider_map = {
+            "google": "gemini",
+            "lmstudio": "lmstudio",
+            "openai": "openai",
+        }
+        backend_provider = provider_map.get(options.provider.lower(), options.provider)
+        
+        # Only create new client if different from current
+        if backend_provider != default_client.provider:
+            # Temporarily override settings
+            settings_copy = settings.model_copy()
+            settings_copy.llm_provider = backend_provider
+            return create_llm_client(settings_copy)
+    return default_client
+
+
+def _convert_images(payload: ChatRequest) -> list[dict] | None:
+    """Convert ImageData objects to dict format for LLM client."""
+    if not payload.images:
+        return None
+    return [{"data": img.data, "mime_type": img.mime_type} for img in payload.images]
+
+
 async def generate_reply(
     payload: ChatRequest,
     *,
@@ -30,17 +62,26 @@ async def generate_reply(
     llm_client: LLMClient,
 ) -> tuple[str, dict[str, Any]]:
     options = _normalize_options(payload.options)
-    reply = await llm_client.chat(
+    client = _get_client_for_provider(options, settings, llm_client)
+    images = _convert_images(payload)
+    model_name = client.resolve_model(options.model)
+    if images and not supports_images(provider=client.provider, model=model_name, settings=settings):
+        raise LLMCapabilityError(
+            f"Images are not supported for provider={client.provider} model={model_name}."
+        )
+    
+    reply = await client.chat(
         _build_messages(payload.message),
         stream=False,
         model=options.model,
         temperature=_resolve_temperature(options),
         max_tokens=options.max_tokens,
         request_id=request_id,
+        images=images,
     )
     metadata = {
-        "model": llm_client.resolve_model(options.model),
-        "provider": llm_client.provider,
+        "model": model_name,
+        "provider": client.provider,
     }
     return str(reply), metadata
 
@@ -53,16 +94,25 @@ async def stream_reply(
     llm_client: LLMClient,
 ) -> tuple[AsyncIterator[str], dict[str, Any]]:
     options = _normalize_options(payload.options)
-    stream = await llm_client.chat(
+    client = _get_client_for_provider(options, settings, llm_client)
+    images = _convert_images(payload)
+    model_name = client.resolve_model(options.model)
+    if images and not supports_images(provider=client.provider, model=model_name, settings=settings):
+        raise LLMCapabilityError(
+            f"Images are not supported for provider={client.provider} model={model_name}."
+        )
+    
+    stream = await client.chat(
         _build_messages(payload.message),
         stream=True,
         model=options.model,
         temperature=_resolve_temperature(options),
         max_tokens=options.max_tokens,
         request_id=request_id,
+        images=images,
     )
     metadata = {
-        "model": llm_client.resolve_model(options.model),
-        "provider": llm_client.provider,
+        "model": model_name,
+        "provider": client.provider,
     }
     return stream, metadata

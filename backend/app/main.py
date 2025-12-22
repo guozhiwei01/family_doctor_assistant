@@ -7,8 +7,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.middleware.request_id import RequestIdMiddleware
-from app.routers import chat, kb, ws
-from app.services.llm_client import LLMClient
+from app.routers import auth, capabilities, chat, kb, ws
+from app.services.llm_client import create_llm_client
+from app.services.db import init_db
 from app.services.env_loader import load_env_file
 
 # Load repo-level .env if present (does not override existing environment vars).
@@ -24,8 +25,9 @@ async def lifespan(app: FastAPI):
 
     settings = getattr(app.state, "settings", None) or get_settings()
     app.state.settings = settings
+    init_db(settings)
     if getattr(app.state, "llm_client", None) is None:
-        app.state.llm_client = LLMClient(settings)
+        app.state.llm_client = create_llm_client(settings)
 
     yield
 
@@ -49,7 +51,9 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
     application.add_middleware(RequestIdMiddleware)
+    application.include_router(auth.router, prefix="/api/v1")
     application.include_router(chat.router, prefix="/api/v1")
+    application.include_router(capabilities.router, prefix="/api/v1")
     application.include_router(kb.router, prefix="/api/v1")
     application.include_router(ws.router)
     return application
