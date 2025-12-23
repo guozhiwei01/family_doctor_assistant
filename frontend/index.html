@@ -455,7 +455,9 @@
     createApp({
       setup() {
         const theme = ref(localStorage.getItem("theme") || "light");
-        const apiBase = ref("http://127.0.0.1:8000");
+        // 默认使用当前站点，避免跨域；仍可在侧栏手动修改
+        const defaultApiBase = window.location.origin;
+        const apiBase = ref(defaultApiBase);
         const sessionId = ref(`web-${Date.now()}`);
         const draft = ref("");
         const messages = ref([]);
