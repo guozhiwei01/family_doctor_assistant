@@ -3,14 +3,14 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
-    # Provider selection: openai, lmstudio, gemini
+    # Provider selection: openai, lmstudio, gemini, deepseek
     llm_provider: str = Field(default="lmstudio", alias="LLM_PROVIDER")
     
     # Common settings
@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     llm_base_url: str | None = Field(default=None, alias="LLM_BASE_URL")
     llm_model: str | None = Field(default=None, alias="LLM_MODEL")
     llm_api_key: str = Field(default="lm-studio", alias="LLM_API_KEY")
+
+    # DeepSeek configuration (OpenAI-compatible)
+    deepseek_api_key: str | None = Field(default=None, alias="DEEPSEEK_API_KEY")
+    deepseek_model: str = Field(default="deepseek-chat", alias="DEEPSEEK_MODEL")
+    deepseek_base_url: str = Field(default="https://api.deepseek.com", alias="DEEPSEEK_BASE_URL")
     
     # Google Gemini configuration
     gemini_api_key: str | None = Field(default=None, alias="GEMINI_API_KEY")
@@ -51,6 +56,13 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @field_validator("model_capabilities_path", mode="after")
+    def _ensure_capabilities_path(cls, value: Path) -> Path:
+        """Ensure the capabilities path is absolute and anchored at repo root when given relatively."""
+        if value.is_absolute():
+            return value
+        return REPO_ROOT / value
 
 
 @lru_cache(maxsize=1)

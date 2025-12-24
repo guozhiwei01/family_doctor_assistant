@@ -23,6 +23,7 @@ class ChatHistoryItem(BaseModel):
     assistant_message: str
     model: str | None = None
     provider: str | None = None
+    status: str | None = None
     created_at: str
 
 

@@ -137,7 +137,11 @@ class GeminiClient:
                     for char in chunk.text:
                         yield char
         except Exception as e:
-            yield f"\n\n[流式输出错误: {str(e)}]"
+            error_msg = str(e)
+            if "429" in error_msg or "exhausted" in error_msg.lower():
+                yield "\n\n⚠️ **Gemini API 额度已耗尽 (429)**: 您已达到免费层级的频率限制。请稍等一分钟再试，或者检查您的 Google AI Studio 配额。"
+            else:
+                yield f"\n\n⚠️ [流式输出错误: {error_msg}]"
 
     async def embed(self, texts: list[str], *, model: str | None = None) -> list[list[float]]:
         """Generate embeddings using Gemini."""

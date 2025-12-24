@@ -12,7 +12,7 @@ from app.observability.logger import log_event
 from app.schemas import ChatHistoryResponse, ChatMeta, ChatRequest, ChatResponse
 from app.services import chat_service
 from app.services.llm_client import LLMCapabilityError, LLMClient, LLMClientError
-from app.services.db import insert_chat, list_chats
+from app.services.db import insert_chat, list_chats, list_session_chats
 from app.routers.deps import require_auth_phone
 
 router = APIRouter(prefix="/chat", tags=["chat"])
@@ -44,6 +44,51 @@ def _coalesce_reply(chunks: list[str]) -> str:
     return "".join(chunks)
 
 
+def _history_limit(payload: ChatRequest) -> int:
+    limit = payload.options.history_limit if payload.options else None
+    if limit is None:
+        return 6
+    return max(1, limit)
+
+
+def _build_history_messages(
+    *,
+    settings,
+    auth_phone: str,
+    payload: ChatRequest,
+) -> list[dict[str, str]]:
+    if not auth_phone or not payload.session_id:
+        return []
+
+    include_history = payload.options.include_history
+    if include_history is None:
+        include_history = True
+    if not include_history:
+        return []
+
+    include_cancelled = bool(payload.options.continue_from_last)
+    history_items = list_session_chats(
+        settings,
+        phone=auth_phone,
+        session_id=payload.session_id,
+        limit=_history_limit(payload),
+        include_cancelled=include_cancelled,
+    )
+    messages: list[dict[str, str]] = []
+    for item in history_items:
+        if item.get("user_message"):
+            messages.append({"role": "user", "content": item["user_message"]})
+        if item.get("assistant_message"):
+            messages.append({"role": "assistant", "content": item["assistant_message"]})
+    return messages
+
+
+def _resolve_user_message(payload: ChatRequest, history_messages: list[dict[str, str]]) -> str:
+    if payload.options.continue_from_last and history_messages:
+        return "请从上次助手回答的末尾继续，保持原本语言和格式，不要重复已输出内容，不要寒暄。"
+    return payload.message
+
+
 @router.post("", response_model=ChatResponse)
 async def chat(
     payload: ChatRequest,
@@ -56,11 +101,19 @@ async def chat(
     start = time.perf_counter()
 
     try:
+        history_messages = _build_history_messages(
+            settings=settings,
+            auth_phone=auth_phone,
+            payload=payload,
+        )
+        user_message = _resolve_user_message(payload, history_messages)
+        messages = history_messages + [{"role": "user", "content": user_message}]
         reply, meta = await chat_service.generate_reply(
             payload,
             request_id=request_id,
             settings=settings,
             llm_client=llm_client,
+            messages=messages,
         )
     except LLMCapabilityError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -82,6 +135,7 @@ async def chat(
         assistant_message=reply,
         model=meta.get("model"),
         provider=meta.get("provider", "lmstudio"),
+        status="completed",
     )
     log_event(
         "chat.completed",
@@ -106,11 +160,19 @@ async def chat_stream(
     print(f"[DEBUG] Stream request received: {payload.message[:50]}...")
 
     try:
+        history_messages = _build_history_messages(
+            settings=settings,
+            auth_phone=auth_phone,
+            payload=payload,
+        )
+        user_message = _resolve_user_message(payload, history_messages)
+        messages = history_messages + [{"role": "user", "content": user_message}]
         stream, meta = await chat_service.stream_reply(
             payload,
             request_id=request_id,
             settings=settings,
             llm_client=llm_client,
+            messages=messages,
         )
         print(f"[DEBUG] Got stream object: {type(stream)}")
     except LLMCapabilityError as exc:
@@ -132,8 +194,13 @@ async def chat_stream(
         
         collected: list[str] = []
         chunk_count = 0
+        cancelled = False
         try:
             async for chunk in stream:
+                if await request.is_disconnected():
+                    cancelled = True
+                    print("[DEBUG] Client disconnected; stopping stream")
+                    break
                 if chunk:
                     chunk_count += 1
                     collected.append(chunk)
@@ -142,9 +209,33 @@ async def chat_stream(
         except Exception as e:
             print(f"[DEBUG] Error in stream: {e}")
             yield _sse("delta", {"content": f"\n\n[Error: {e}]"})
+        finally:
+            if hasattr(stream, "aclose"):
+                try:
+                    await stream.aclose()
+                except Exception:
+                    pass
         
         latency_ms = (time.perf_counter() - start) * 1000
         print(f"[DEBUG] Stream complete. Total chunks: {chunk_count}, Latency: {latency_ms:.2f}ms")
+        if cancelled:
+            insert_chat(
+                settings,
+                phone=auth_phone,
+                session_id=payload.session_id,
+                user_message=payload.message,
+                assistant_message=_coalesce_reply(collected),
+                model=meta.get("model"),
+                provider=meta.get("provider", "lmstudio"),
+                status="cancelled",
+            )
+            log_event(
+                "chat.stream.cancelled",
+                request_id=request_id,
+                path=str(request.url.path),
+                latency_ms=latency_ms,
+            )
+            return
         insert_chat(
             settings,
             phone=auth_phone,
@@ -153,6 +244,7 @@ async def chat_stream(
             assistant_message=_coalesce_reply(collected),
             model=meta.get("model"),
             provider=meta.get("provider", "lmstudio"),
+            status="completed",
         )
         yield _sse("done", {"latency_ms": round(latency_ms, 2)})
         log_event(

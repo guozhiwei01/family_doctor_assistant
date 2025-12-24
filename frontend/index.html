@@ -176,8 +176,9 @@
             <div class="relative">
               <select v-model="selectedProvider" @change="onProviderChange"
                 class="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg py-2.5 px-3 pl-9 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all dark:text-slate-100 appearance-none cursor-pointer">
-                <option value="google">Google (Gemini)</option>
-                <option value="lmstudio">LM Studio (本地)</option>
+                <option v-for="provider in providerOptions" :key="provider.value" :value="provider.value">
+                  {{ provider.label }}
+                </option>
               </select>
               <i data-lucide="building-2" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
               <i data-lucide="chevron-down"
@@ -191,15 +192,9 @@
             <div class="relative">
               <select v-model="selectedModel"
                 class="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg py-2.5 px-3 pl-9 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all dark:text-slate-100 appearance-none cursor-pointer">
-                <!-- Google Models -->
-                <template v-if="selectedProvider === 'google'">
-                  <option value="models/gemini-3-flash-preview">Gemini 3 Flash Preview �?/option>
-                  <option value="models/gemini-3-pro-preview">Gemini 3 Pro Preview 🚀</option>
-                </template>
-                <!-- LM Studio Models -->
-                <template v-else-if="selectedProvider === 'lmstudio'">
-                  <option value="meta-llama-3.1-8b-instruct:2">Llama 3.1 8B Instruct</option>
-                </template>
+<option v-for="model in currentModels" :key="model" :value="model">
+                  {{ model }}
+                </option>
               </select>
               <i data-lucide="brain" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
               <i data-lucide="chevron-down"
@@ -245,6 +240,27 @@
             <i data-lucide="refresh-cw" class="w-4 h-4 group-hover:rotate-180 transition-transform duration-500"></i>
             开启新会话
           </button>
+        </div>
+
+        <!-- History -->
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">历史对话</h3>
+            <button @click="fetchHistory"
+              class="text-xs text-slate-400 hover:text-primary-600 transition-colors">
+              刷新
+            </button>
+          </div>
+          <div v-if="historyLoading" class="text-xs text-slate-400">加载�?..</div>
+          <div v-else class="space-y-2 max-h-64 overflow-y-auto pr-1">
+            <button v-for="session in historySessions" :key="session.session_id" @click="applyHistorySession(session)"
+              class="w-full text-left px-3 py-2 rounded-lg border text-sm transition-all"
+              :class="session.session_id === selectedHistoryId ? 'border-primary-300 bg-primary-50/60 text-primary-700' : 'border-slate-200 hover:border-primary-200 hover:bg-primary-50/40 text-slate-600'">
+              <div class="font-medium truncate">{{ session.title }}</div>
+              <div class="text-[11px] text-slate-400 mt-1">{{ session.created_at }}</div>
+            </button>
+            <div v-if="historySessions.length === 0" class="text-xs text-slate-400">暂无历史对话</div>
+          </div>
         </div>
 
         <!-- Status Info -->
@@ -404,24 +420,32 @@
           <div class="relative group">
             <textarea v-model="draft" @keydown="handleKeydown" @dragover.prevent="onDragOver" @drop.prevent="onDrop"
               @dragleave="onDragLeave" :class="{'ring-2 ring-primary-500 bg-primary-50': isDragging}"
-              placeholder="描述你的症状或问�?.. (支持拖拽上传图片)"
+:placeholder="inputPlaceholder"
               class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl py-4 pl-5 pr-36 min-h-[60px] max-h-[160px] focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 focus:bg-white dark:focus:bg-slate-800 transition-all resize-none text-sm md:text-base scrollbar-hide shadow-inner dark:text-slate-100 dark:placeholder:text-slate-500"
               rows="1"></textarea>
 
             <div class="absolute right-2 bottom-2.5 flex items-center gap-2">
-              <!-- Image Upload Button (only for Google/Gemini) -->
+              <!-- Image Upload Button (only for providers that support images) -->
               <label v-if="supportsImages()"
-                class="p-2 rounded-lg text-slate-400 hover:text-primary-600 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer transition-all"
-                title="Upload image (vision models only)">
-                <input type="file" accept="image/*" multiple @change="onFileSelect" class="hidden">
-                <i data-lucide="image-plus" class="w-5 h-5"></i>
+                class="p-2 rounded-full text-slate-400 hover:text-primary-600 transition-colors cursor-pointer"
+                title="上传图片">
+                <input type="file" accept="image/*" class="hidden" multiple @change="onFileSelect" />
+                <i data-lucide="image" class="w-5 h-5"></i>
               </label>
-
-              <span class="text-xs text-slate-300 dark:text-slate-500 hidden md:inline-block">Enter 发�?/span>
-
-              <button @click="send" :disabled="(!draft.trim() && uploadedImages.length === 0) || loading"
-                class="bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed text-white p-2.5 rounded-xl shadow-lg shadow-primary-500/30 transition-all hover:scale-105 active:scale-95 flex items-center justify-center w-10 h-10">
-                <i data-lucide="send" class="w-5 h-5 ml-0.5"></i>
+<button v-if="loading" @click="stopGeneration"
+                class="p-2 rounded-full bg-red-100 text-red-600 hover:bg-red-200 transition-colors shadow"
+                title="停止生成">
+                <i data-lucide="square" class="w-5 h-5"></i>
+              </button>
+              <button v-if="!loading && lastStopped" @click="continueGeneration"
+                class="p-2 rounded-full bg-emerald-100 text-emerald-600 hover:bg-emerald-200 transition-colors shadow"
+                title="继续生成">
+                <i data-lucide="play" class="w-5 h-5"></i>
+              </button>
+              <button @click="send"
+                class="p-2 rounded-full bg-primary-600 text-white hover:bg-primary-700 transition-colors shadow-md"
+                :disabled="loading">
+                <i data-lucide="send" class="w-5 h-5"></i>
               </button>
             </div>
           </div>
@@ -443,30 +467,60 @@
         const draft = ref("");
         const messages = ref([]);
         const loading = ref(false);
+        const abortController = ref(null);
         const error = ref("");
         const messageList = ref(null);
         const showSidebar = ref(false);
         const copying = ref(false);
-        const selectedProvider = ref(localStorage.getItem("selectedProvider") || "google");
+        const lastUserMessage = ref("");
+        const lastAssistantMessage = ref("");
+        const lastStopped = ref(false);
+        const assistantBasePrefix = ref("");
+        const selectedProvider = ref(localStorage.getItem("selectedProvider") || "gemini");
         const selectedModel = ref(localStorage.getItem("selectedModel") || "models/gemini-3-flash-preview");
         const capabilities = ref(null);
         const authPhone = ref(localStorage.getItem("authPhone") || "");
         const authToken = ref(localStorage.getItem("authToken") || "");
         const isAuthenticated = computed(() => Boolean(authToken.value));
+        const historyItems = ref([]);
+        const historyLoading = ref(false);
+        const selectedHistoryId = ref("");
 
         // Image upload state
         const uploadedImages = ref([]);
         const isDragging = ref(false);
 
-        // Provider-Model mapping
-        const providerModels = {
-          google: ["models/gemini-3-flash-preview", "models/gemini-3-pro-preview"],
-          lmstudio: ["meta-llama-3.1-8b-instruct:2"]
+        const defaultProviderModels = {
+          gemini: ["models/gemini-3-flash-preview", "models/gemini-3-pro-preview"],
+          google: ["models/gemini-3-flash-preview", "models/gemini-3-pro-preview"], // alias for older storage
+          lmstudio: ["meta-llama-3.1-8b-instruct:2"],
+          deepseek: ["deepseek-chat", "deepseek-reasoner"],
+          openai: ["gpt-4o-mini"]
         };
+
+        const providerLabels = {
+          gemini: "Google (Gemini)",
+          google: "Google (Gemini)",
+          lmstudio: "LM Studio (本地)",
+          deepseek: "DeepSeek",
+          openai: "OpenAI"
+        };
+
+        const providerOptions = ref([
+          { value: "gemini", label: providerLabels.gemini },
+          { value: "lmstudio", label: providerLabels.lmstudio },
+          { value: "deepseek", label: providerLabels.deepseek },
+          { value: "openai", label: providerLabels.openai },
+        ]);
+
+        const providerModels = ref({ ...defaultProviderModels });
+
+        const currentModels = computed(() => providerModels.value[selectedProvider.value] || []);
 
         const onProviderChange = () => {
           // Set default model for the selected provider
-          selectedModel.value = providerModels[selectedProvider.value][0];
+          const models = providerModels.value[selectedProvider.value] || [];
+          selectedModel.value = models[0] || "";
           localStorage.setItem("selectedProvider", selectedProvider.value);
           localStorage.setItem("selectedModel", selectedModel.value);
         };
@@ -489,19 +543,88 @@
           return providerKey === "google";
         };
 
+        const inputPlaceholder = computed(() => {
+          return supportsImages()
+            ? "描述你的症状或问�?.. (支持拖拽上传图片)"
+            : "描述你的症状或问�?..";
+        });
+
+        const applyCapabilities = (caps) => {
+          if (!caps) return;
+
+          const providerKeys = Object.keys(caps.providers || {});
+          if (providerKeys.length) {
+            const mappedProviders = providerKeys
+              .filter((key) => providerLabels[key])
+              .map((key) => ({ value: key, label: providerLabels[key] }));
+            
+            if (mappedProviders.length > 0) {
+              providerOptions.value = mappedProviders;
+            }
+          }
+
+          const updatedModels = {};
+          providerKeys.forEach((key) => {
+            const modelsFromCaps = Object.keys(caps.models?.[key] || {});
+            if (modelsFromCaps.length) {
+              updatedModels[key] = modelsFromCaps;
+            } else if (defaultProviderModels[key]) {
+              updatedModels[key] = defaultProviderModels[key];
+            }
+          });
+
+          if (Object.keys(updatedModels).length > 0) {
+            providerModels.value = updatedModels;
+          }
+
+          if (!currentModels.value.includes(selectedModel.value)) {
+            selectedModel.value = currentModels.value[0] || "";
+          }
+          if (!providerOptions.value.find(p => p.value === selectedProvider.value)) {
+            selectedProvider.value = providerOptions.value[0]?.value || "gemini";
+            selectedModel.value = currentModels.value[0] || "";
+          }
+
+          localStorage.setItem("selectedProvider", selectedProvider.value);
+          localStorage.setItem("selectedModel", selectedModel.value);
+        };
+
         const fetchCapabilities = async () => {
           try {
             const resp = await fetch(`${apiBase.value}/api/v1/capabilities`);
             if (!resp.ok) return;
             capabilities.value = await resp.json();
+            applyCapabilities(capabilities.value);
           } catch {
             // Ignore capability fetch errors and fall back to defaults.
           }
         };
 
+        const fetchHistory = async () => {
+          if (!authToken.value) return;
+          historyLoading.value = true;
+          try {
+            const resp = await fetch(`${apiBase.value}/api/v1/chat/history?limit=200`, {
+              headers: { Authorization: `Bearer ${authToken.value}` },
+            });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            historyItems.value = Array.isArray(data?.items) ? data.items : [];
+          } catch {
+            // ignore history errors
+          } finally {
+            historyLoading.value = false;
+          }
+        };
+
+        onMounted(() => {
+          fetchCapabilities();
+        });
+
         watch(apiBase, () => {
           localStorage.setItem("apiBase", apiBase.value);
           fetchCapabilities();
+          fetchHistory();
         });
 
         const redirectToLogin = () => {
@@ -602,8 +725,61 @@
 
         const stamp = () => new Date().toLocaleTimeString("zh-CN", { hour12: false, hour: '2-digit', minute: '2-digit' });
 
+        const historySessions = computed(() => {
+          const items = historyItems.value || [];
+          const bySession = new Map();
+          for (const item of items) {
+            const sid = item.session_id || "unknown";
+            const prev = bySession.get(sid);
+            if (!prev || item.created_at > prev.created_at) {
+              bySession.set(sid, item);
+            }
+          }
+          return Array.from(bySession.values())
+            .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+            .map((item) => ({
+              session_id: item.session_id,
+              title: (item.user_message || "对话").slice(0, 20),
+              created_at: item.created_at,
+            }));
+        });
+
+        const applyHistorySession = (session) => {
+          if (!session?.session_id) return;
+          selectedHistoryId.value = session.session_id;
+          sessionId.value = session.session_id;
+          const items = historyItems.value
+            .filter((item) => item.session_id === session.session_id)
+            .sort((a, b) => (a.created_at > b.created_at ? 1 : -1));
+          const nextMessages = [];
+          for (const item of items) {
+            if (item.user_message) {
+              nextMessages.push({
+                role: "user",
+                content: item.user_message,
+                time: new Date(item.created_at).toLocaleTimeString("zh-CN", { hour12: false, hour: '2-digit', minute: '2-digit' }),
+              });
+            }
+            if (item.assistant_message) {
+              nextMessages.push({
+                role: "assistant",
+                content: item.assistant_message,
+                time: new Date(item.created_at).toLocaleTimeString("zh-CN", { hour12: false, hour: '2-digit', minute: '2-digit' }),
+              });
+            }
+          }
+          messages.value = nextMessages;
+          const lastUser = [...nextMessages].reverse().find((m) => m.role === "user");
+          const lastAssistant = [...nextMessages].reverse().find((m) => m.role === "assistant");
+          lastUserMessage.value = lastUser?.content || "";
+          lastAssistantMessage.value = lastAssistant?.content || "";
+          lastStopped.value = false;
+          nextTick(() => renderIcons());
+          scrollToBottom();
+        };
+
         // Stream reader: accumulate text chunks
-        const consumeStream = async (response, targetMsg) => {
+        const consumeStream = async (response, targetMsg, abortSignal) => {
           const reader = response.body?.getReader();
           if (!reader) throw new Error("浏览器不支持流式读取");
 
@@ -631,6 +807,7 @@
 
               if (event === "delta" && data.content) {
                 targetMsg.content += data.content;
+                lastAssistantMessage.value = assistantBasePrefix.value + targetMsg.content;
                 scrollToBottom();
               }
               if (event === "meta") {
@@ -643,6 +820,9 @@
           };
 
           while (true) {
+            if (abortSignal?.aborted) {
+              throw new DOMException("Aborted", "AbortError");
+            }
             const { done, value } = await reader.read();
             if (done) break;
             const text = decoder.decode(value, { stream: true });
@@ -653,9 +833,18 @@
           if (tail) handleChunk(tail);
         };
 
-        const send = async () => {
-          const content = draft.value.trim();
-          const hasImages = uploadedImages.value.length > 0;
+        const send = async ({
+          requestContent = null,
+          displayContent = null,
+          imagesOverride = null,
+          isContinuation = false,
+          assistantBase = "",
+          optionsOverride = null,
+        } = {}) => {
+          const rawContent = requestContent ?? draft.value;
+          const content = rawContent.trim();
+          const imagesSource = imagesOverride ?? uploadedImages.value;
+          const hasImages = imagesSource.length > 0;
 
           if ((!content && !hasImages) || loading.value) return;
           error.value = "";
@@ -675,25 +864,35 @@
           if (textarea) textarea.style.height = 'auto';
 
           // Build user message with image indicator
+          const displayText = (displayContent ?? content).trim();
           const userContent = hasImages
-            ? content + ` [📷 ${uploadedImages.value.length}张图片]`
-            : content;
+            ? displayText + ` [📷 ${imagesSource.length}张图片]`
+            : displayText;
           messages.value.push({ role: "user", content: userContent, time: stamp() });
           const assistantMsg = reactive({ role: "assistant", content: "", time: stamp() });
           messages.value.push(assistantMsg);
           nextTick(() => renderIcons());
+          if (!isContinuation) {
+            lastUserMessage.value = content;
+          }
+          lastAssistantMessage.value = assistantBase;
+          lastStopped.value = false;
+          assistantBasePrefix.value = assistantBase;
 
           // Prepare images for request
-          const imagesToSend = uploadedImages.value.map(img => ({
+          const imagesToSend = imagesSource.map(img => ({
             data: img.data,
             mime_type: img.mime_type
           }));
 
           draft.value = "";
-          uploadedImages.value = []; // Clear images after sending
+          if (!imagesOverride) {
+            uploadedImages.value = []; // Clear images after sending
+          }
           scrollToBottom();
 
           loading.value = true;
+          abortController.value = new AbortController();
           // Save provider and model selection
           localStorage.setItem("selectedProvider", selectedProvider.value);
           localStorage.setItem("selectedModel", selectedModel.value);
@@ -705,7 +904,8 @@
             images: imagesToSend.length > 0 ? imagesToSend : undefined,
             options: {
               provider: selectedProvider.value,
-              model: selectedModel.value
+              model: selectedModel.value,
+              ...(optionsOverride || {})
             }
           };
           const authHeaders = {
@@ -717,6 +917,7 @@
               method: "POST",
               headers: { "Content-Type": "application/json", ...authHeaders },
               body: JSON.stringify(requestBody),
+              signal: abortController.value.signal,
             });
             if (!streamResp.ok) {
               throw new Error(`流式服务连接失败�?{streamResp.status}`);
@@ -724,31 +925,83 @@
             if (!streamResp.body) {
               throw new Error("流式响应为空");
             }
-            await consumeStream(streamResp, assistantMsg);
+            await consumeStream(streamResp, assistantMsg, abortController.value?.signal);
+            lastStopped.value = false;
           } catch (streamErr) {
+            if (streamErr.name === "AbortError") {
+              assistantMsg.content = assistantMsg.content || "已停止生�?;
+              lastStopped.value = true;
+              return;
+            }
             // Fallback to non-streaming endpoint
             try {
               const resp = await fetch(`${apiBase.value}/api/v1/chat`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json", ...authHeaders },
                 body: JSON.stringify(requestBody),
+                signal: abortController.value.signal,
               });
               if (!resp.ok) {
                 throw new Error(`服务连接失败�?{resp.status}`);
               }
               const data = await resp.json();
               sessionId.value = data.session_id || sessionId.value;
-              assistantMsg.content = data.reply || "（无回复�?;
+assistantMsg.content = data.reply || "（无回复�?;
+              lastAssistantMessage.value = assistantBasePrefix.value + assistantMsg.content;
+              lastStopped.value = false;
             } catch (err) {
-              if (!assistantMsg.content) {
-                assistantMsg.content = "抱歉，我暂时无法连接到大脑（后端服务）。请检查网络或服务状态�?;
+              if (err.name === "AbortError") {
+                assistantMsg.content = assistantMsg.content || "已停止生�?;
+                lastStopped.value = true;
+              } else {
+                if (!assistantMsg.content) {
+                  assistantMsg.content = "抱歉，我暂时无法连接到大脑（后端服务）。请检查网络或服务状态�?;
+                }
+                error.value = err?.message || streamErr?.message || "请求失败";
               }
-              error.value = err?.message || streamErr?.message || "请求失败";
             }
           } finally {
             loading.value = false;
+            abortController.value = null;
+            fetchHistory();
             scrollToBottom();
           }
+        };
+
+        const stopGeneration = () => {
+          if (abortController.value) {
+            abortController.value.abort();
+          }
+          loading.value = false;
+          lastStopped.value = true;
+        };
+
+        const continueGeneration = () => {
+          if (loading.value) return;
+          if (!lastUserMessage.value || !lastAssistantMessage.value) return;
+
+          const tailLimit = 600;
+          const tail = lastAssistantMessage.value.slice(-tailLimit);
+          const continuationPrompt = [
+            `用户问题�?{lastUserMessage.value}`,
+            "",
+            "已输出内容末尾：",
+            tail,
+            "",
+            "请从上述末尾继续，保持原语言和格式，不要重复已输出内容，不要寒暄�?,
+          ].join("\n");
+
+          send({
+            requestContent: continuationPrompt,
+            displayContent: "继续生成",
+            imagesOverride: [],
+            isContinuation: true,
+            assistantBase: "",
+            optionsOverride: {
+              include_history: true,
+              continue_from_last: false,
+            },
+          });
         };
 
         const copyText = async (msg) => {
@@ -792,6 +1045,7 @@
           messages.value = [];
           error.value = "";
           showSidebar.value = false;
+          selectedHistoryId.value = "";
         };
 
         const prefillAndSend = (text) => {
@@ -807,6 +1061,7 @@
             return;
           }
           fetchCapabilities();
+          fetchHistory();
         });
 
         return {
@@ -821,20 +1076,31 @@
           showSidebar,
           selectedProvider,
           selectedModel,
+          providerOptions,
+          currentModels,
           authPhone,
           authToken,
           isAuthenticated,
           uploadedImages,
           isDragging,
+          historyItems,
+          historyLoading,
+          historySessions,
+          selectedHistoryId,
           supportsImages,
           onProviderChange,
           logout,
+          fetchHistory,
+          applyHistorySession,
           onFileSelect,
           onDragOver,
           onDragLeave,
           onDrop,
           removeImage,
           send,
+          stopGeneration,
+          continueGeneration,
+          lastStopped,
           handleKeydown,
           resetSession,
           prefillAndSend,
@@ -847,5 +1113,6 @@
 </body>
 
 </html>
+
 
 

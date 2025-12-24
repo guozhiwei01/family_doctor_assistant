@@ -15,8 +15,10 @@ def _normalize_options(options: ChatOptions | None) -> ChatOptions:
     return options if options is not None else ChatOptions()
 
 
-def _build_messages(message: str) -> list[dict[str, str]]:
-    return [{"role": "user", "content": message}]
+def _build_messages(message: str, history: list[dict[str, str]] | None = None) -> list[dict[str, str]]:
+    messages = list(history or [])
+    messages.append({"role": "user", "content": message})
+    return messages
 
 
 def _resolve_temperature(options: ChatOptions) -> float:
@@ -35,6 +37,7 @@ def _get_client_for_provider(
             "google": "gemini",
             "lmstudio": "lmstudio",
             "openai": "openai",
+            "deepseek": "deepseek",
         }
         backend_provider = provider_map.get(options.provider.lower(), options.provider)
         
@@ -60,6 +63,7 @@ async def generate_reply(
     request_id: str,
     settings: Settings,
     llm_client: LLMClient,
+    messages: list[dict[str, str]] | None = None,
 ) -> tuple[str, dict[str, Any]]:
     options = _normalize_options(payload.options)
     client = _get_client_for_provider(options, settings, llm_client)
@@ -71,7 +75,7 @@ async def generate_reply(
         )
     
     reply = await client.chat(
-        _build_messages(payload.message),
+        messages or _build_messages(payload.message),
         stream=False,
         model=options.model,
         temperature=_resolve_temperature(options),
@@ -92,6 +96,7 @@ async def stream_reply(
     request_id: str,
     settings: Settings,
     llm_client: LLMClient,
+    messages: list[dict[str, str]] | None = None,
 ) -> tuple[AsyncIterator[str], dict[str, Any]]:
     options = _normalize_options(payload.options)
     client = _get_client_for_provider(options, settings, llm_client)
@@ -103,7 +108,7 @@ async def stream_reply(
         )
     
     stream = await client.chat(
-        _build_messages(payload.message),
+        messages or _build_messages(payload.message),
         stream=True,
         model=options.model,
         temperature=_resolve_temperature(options),

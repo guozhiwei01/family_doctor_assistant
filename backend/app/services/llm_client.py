@@ -52,6 +52,7 @@ LLMClient = Union[
     "OpenAIClient",
     "LMStudioClient", 
     "GeminiClient",
+    "DeepSeekClient",
 ]
 
 
@@ -63,6 +64,7 @@ def create_llm_client(settings: Settings) -> LLMClient:
     - openai: Official OpenAI API
     - lmstudio: Local LM Studio or OpenAI-compatible server
     - gemini: Google Gemini API
+    - deepseek: DeepSeek OpenAI-compatible API
     """
     provider = settings.llm_provider.lower()
     
@@ -75,8 +77,11 @@ def create_llm_client(settings: Settings) -> LLMClient:
     elif provider == "lmstudio":
         from app.services.lmstudio_client import LMStudioClient
         return LMStudioClient(settings)
+    elif provider == "deepseek":
+        from app.services.deepseek_client import DeepSeekClient
+        return DeepSeekClient(settings)
     else:
         raise LLMClientError(
             f"Unknown LLM provider: {provider}. "
-            f"Supported providers: openai, lmstudio, gemini"
+            f"Supported providers: openai, lmstudio, gemini, deepseek"
         )

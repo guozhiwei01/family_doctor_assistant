@@ -42,11 +42,21 @@ def init_db(settings: Settings) -> None:
                 assistant_message TEXT NOT NULL,
                 model TEXT,
                 provider TEXT,
+                status TEXT NOT NULL DEFAULT 'completed',
                 created_at TEXT NOT NULL,
                 FOREIGN KEY (phone) REFERENCES users(phone)
             )
             """
         )
+        _ensure_column(conn, "chats", "status", "TEXT NOT NULL DEFAULT 'completed'")
+
+
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str, column_def: str) -> None:
+    rows = conn.execute(f"PRAGMA table_info({table})").fetchall()
+    existing = {row[1] for row in rows}
+    if column in existing:
+        return
+    conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {column_def}")
 
 
 def create_user(settings: Settings, *, phone: str, salt_hex: str, password_hash_hex: str) -> datetime:
@@ -80,6 +90,7 @@ def insert_chat(
     assistant_message: str,
     model: str | None,
     provider: str | None,
+    status: str = "completed",
     ) -> None:
     created_at = datetime.now(timezone.utc).isoformat()
     with _connect(settings.db_path) as conn:
@@ -92,11 +103,12 @@ def insert_chat(
                 assistant_message,
                 model,
                 provider,
+                status,
                 created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (phone, session_id, user_message, assistant_message, model, provider, created_at),
+            (phone, session_id, user_message, assistant_message, model, provider, status, created_at),
         )
 
 
@@ -111,7 +123,7 @@ def list_chats(
         conn.row_factory = sqlite3.Row
         rows = conn.execute(
             """
-            SELECT id, phone, session_id, user_message, assistant_message, model, provider, created_at
+            SELECT id, phone, session_id, user_message, assistant_message, model, provider, status, created_at
             FROM chats
             WHERE phone = ?
             ORDER BY id DESC
@@ -120,3 +132,29 @@ def list_chats(
             (phone, limit, offset),
         ).fetchall()
         return [dict(row) for row in rows]
+
+
+def list_session_chats(
+    settings: Settings,
+    *,
+    phone: str,
+    session_id: str,
+    limit: int = 20,
+    include_cancelled: bool = False,
+) -> list[dict[str, Any]]:
+    with _connect(settings.db_path) as conn:
+        conn.row_factory = sqlite3.Row
+        status_clause = "" if include_cancelled else "AND status = 'completed'"
+        rows = conn.execute(
+            f"""
+            SELECT id, phone, session_id, user_message, assistant_message, model, provider, status, created_at
+            FROM chats
+            WHERE phone = ? AND session_id = ? {status_clause}
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (phone, session_id, limit),
+        ).fetchall()
+        items = [dict(row) for row in rows]
+        items.reverse()
+        return items

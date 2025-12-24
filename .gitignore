@@ -37,3 +37,11 @@ Thumbs.db
 node_modules/
 dist/
 build/
+
+# ---- Database ----
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-shm
+*.db-wal

@@ -36,6 +36,7 @@ GEMINI_MODEL=gemini-2.0-flash-exp
 | Google Gemini | `gemini` | ✅ 已配置 |
 | OpenAI | `openai` | ✅ 可用 |
 | LM Studio | `lmstudio` | ✅ 可用 |
+| DeepSeek | `deepseek` | ✅ 可用 |
 
 ### 4. 如何使用
 
@@ -69,6 +70,12 @@ OPENAI_API_KEY=sk-your-key
 LLM_PROVIDER=lmstudio
 LLM_BASE_URL=http://127.0.0.1:1234/v1
 LLM_MODEL=your-model
+
+# 切换到 DeepSeek
+LLM_PROVIDER=deepseek
+DEEPSEEK_API_KEY=sk-...
+DEEPSEEK_MODEL=deepseek-chat
+DEEPSEEK_BASE_URL=https://api.deepseek.com
 ```
 
 ### 5. 架构设计
