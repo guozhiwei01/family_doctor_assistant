@@ -172,7 +172,7 @@
 
           <!-- Provider Selection -->
           <div class="space-y-2">
-            <label class="text-sm font-medium text-slate-600 dark:text-slate-300">供应商</label>
+            <label class="text-sm font-medium text-slate-600 dark:text-slate-300">供应�?/label>
             <div class="relative">
               <select v-model="selectedProvider" @change="onProviderChange"
                 class="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg py-2.5 px-3 pl-9 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all dark:text-slate-100 appearance-none cursor-pointer">
@@ -193,7 +193,7 @@
                 class="w-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg py-2.5 px-3 pl-9 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-500 transition-all dark:text-slate-100 appearance-none cursor-pointer">
                 <!-- Google Models -->
                 <template v-if="selectedProvider === 'google'">
-                  <option value="models/gemini-3-flash-preview">Gemini 3 Flash Preview ⚡</option>
+                  <option value="models/gemini-3-flash-preview">Gemini 3 Flash Preview �?/option>
                   <option value="models/gemini-3-pro-preview">Gemini 3 Pro Preview 🚀</option>
                 </template>
                 <!-- LM Studio Models -->
@@ -206,8 +206,8 @@
                 class="w-4 h-4 text-slate-400 absolute right-3 top-3 pointer-events-none"></i>
             </div>
             <p class="text-xs text-slate-400 dark:text-slate-500">
-              <span v-if="selectedProvider === 'google'" class="text-green-500">● 云端</span>
-              <span v-else class="text-blue-500">● 本地</span>
+              <span v-if="selectedProvider === 'google'" class="text-green-500">�?云端</span>
+              <span v-else class="text-blue-500">�?本地</span>
               {{ selectedModel }}
             </p>
           </div>
@@ -251,10 +251,10 @@
         <div class="p-4 rounded-xl bg-blue-50/50 dark:bg-slate-800/60 border border-blue-100 dark:border-slate-700">
           <div class="flex items-center gap-2 mb-2">
             <div class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></div>
-            <span class="text-xs font-semibold text-blue-800">系统状态正常</span>
+            <span class="text-xs font-semibold text-blue-800">系统状态正�?/span>
           </div>
           <p class="text-xs text-blue-600/80 dark:text-slate-300 leading-relaxed">
-            当前连接至本地大模型后端。所有对话数据仅用于医疗咨询辅助，请勿作为唯一诊疗依据。
+            当前连接至本地大模型后端。所有对话数据仅用于医疗咨询辅助，请勿作为唯一诊疗依据�?
           </p>
         </div>
       </div>
@@ -290,20 +290,20 @@
             class="w-20 h-20 bg-blue-50 rounded-3xl flex items-center justify-center mb-6 text-primary-500 shadow-sm">
             <i data-lucide="message-square-heart" class="w-10 h-10"></i>
           </div>
-          <h2 class="text-2xl font-bold text-slate-800 mb-3">你好，我是你的家庭医生助手</h2>
+          <h2 class="text-2xl font-bold text-slate-800 mb-3">你好，我是你的家庭医生助�?/h2>
           <p class="text-slate-500 max-w-md mb-8 leading-relaxed">
-            我可以为你提供初步的健康咨询、症状分析和养生建议。<br>请告诉我你哪里不舒服？
+            我可以为你提供初步的健康咨询、症状分析和养生建议�?br>请告诉我你哪里不舒服�?
           </p>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-lg">
             <button @click="prefillAndSend('我最近总是偏头痛，可能是什么原因？')"
               class="p-4 text-left rounded-xl border border-slate-200 hover:border-primary-300 hover:bg-primary-50/30 transition-all group">
-              <span class="block font-medium text-slate-700 text-sm mb-1 group-hover:text-primary-700">偏头痛咨询</span>
-              <span class="block text-xs text-slate-400 group-hover:text-primary-600/70">最近总是偏头痛...</span>
+              <span class="block font-medium text-slate-700 text-sm mb-1 group-hover:text-primary-700">偏头痛咨�?/span>
+              <span class="block text-xs text-slate-400 group-hover:text-primary-600/70">最近总是偏头�?..</span>
             </button>
-            <button @click="prefillAndSend('感冒流鼻涕，不发烧，需要吃药吗？')"
+            <button @click="prefillAndSend('感冒流鼻涕，不发烧，需要吃药吗�?)"
               class="p-4 text-left rounded-xl border border-slate-200 hover:border-primary-300 hover:bg-primary-50/30 transition-all group">
               <span class="block font-medium text-slate-700 text-sm mb-1 group-hover:text-primary-700">感冒建议</span>
-              <span class="block text-xs text-slate-400 group-hover:text-primary-600/70">感冒流鼻涕，不发烧...</span>
+              <span class="block text-xs text-slate-400 group-hover:text-primary-600/70">感冒流鼻涕，不发�?..</span>
             </button>
           </div>
         </div>
@@ -351,7 +351,7 @@
                       <div class="mt-3 flex justify-end">
                         <button @click="copyText(msg)" type="button"
                           class="p-2 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
-                          :title="msg.copied ? '已复制' : '复制'" aria-label="复制">
+                          :title="msg.copied ? '已复�? : '复制'" aria-label="复制">
                           <!-- outline -->
                           <svg v-if="!msg.copied" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -397,14 +397,14 @@
                 ×
               </button>
             </div>
-            <p class="text-xs text-slate-400 self-center ml-2">{{ uploadedImages.length }} 张图片</p>
+            <p class="text-xs text-slate-400 self-center ml-2">{{ uploadedImages.length }} 张图�?/p>
           </div>
 
           <!-- Input with buttons -->
           <div class="relative group">
             <textarea v-model="draft" @keydown="handleKeydown" @dragover.prevent="onDragOver" @drop.prevent="onDrop"
               @dragleave="onDragLeave" :class="{'ring-2 ring-primary-500 bg-primary-50': isDragging}"
-              placeholder="描述你的症状或问题... (支持拖拽上传图片)"
+              placeholder="描述你的症状或问�?.. (支持拖拽上传图片)"
               class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl py-4 pl-5 pr-36 min-h-[60px] max-h-[160px] focus:outline-none focus:ring-2 focus:ring-primary-500/20 focus:border-primary-400 focus:bg-white dark:focus:bg-slate-800 transition-all resize-none text-sm md:text-base scrollbar-hide shadow-inner dark:text-slate-100 dark:placeholder:text-slate-500"
               rows="1"></textarea>
 
@@ -417,7 +417,7 @@
                 <i data-lucide="image-plus" class="w-5 h-5"></i>
               </label>
 
-              <span class="text-xs text-slate-300 dark:text-slate-500 hidden md:inline-block">Enter 发送</span>
+              <span class="text-xs text-slate-300 dark:text-slate-500 hidden md:inline-block">Enter 发�?/span>
 
               <button @click="send" :disabled="(!draft.trim() && uploadedImages.length === 0) || loading"
                 class="bg-primary-600 hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed text-white p-2.5 rounded-xl shadow-lg shadow-primary-500/30 transition-all hover:scale-105 active:scale-95 flex items-center justify-center w-10 h-10">
@@ -436,7 +436,9 @@
     createApp({
       setup() {
         const theme = ref(localStorage.getItem("theme") || "light");
-        const apiBase = ref(localStorage.getItem("apiBase") || "http://127.0.0.1:8000");
+        const storedApiBase = localStorage.getItem("apiBase");
+        const defaultApiBase = window.location.origin;
+        const apiBase = ref(storedApiBase || defaultApiBase);
         const sessionId = ref(`web-${Date.now()}`);
         const draft = ref("");
         const messages = ref([]);
@@ -534,7 +536,7 @@
           for (const file of files) {
             if (!file.type.startsWith('image/')) continue;
             if (uploadedImages.value.length >= 5) {
-              error.value = "最多上传5张图片";
+              error.value = "最多上�?张图�?;
               break;
             }
 
@@ -697,7 +699,7 @@
           localStorage.setItem("selectedModel", selectedModel.value);
 
           const requestBody = {
-            message: content || "请分析这张图片",
+            message: content || "请分析这张图�?,
             session_id: sessionId.value,
             user_phone: authPhone.value || undefined,
             images: imagesToSend.length > 0 ? imagesToSend : undefined,
@@ -717,7 +719,7 @@
               body: JSON.stringify(requestBody),
             });
             if (!streamResp.ok) {
-              throw new Error(`流式服务连接失败：${streamResp.status}`);
+              throw new Error(`流式服务连接失败�?{streamResp.status}`);
             }
             if (!streamResp.body) {
               throw new Error("流式响应为空");
@@ -732,14 +734,14 @@
                 body: JSON.stringify(requestBody),
               });
               if (!resp.ok) {
-                throw new Error(`服务连接失败：${resp.status}`);
+                throw new Error(`服务连接失败�?{resp.status}`);
               }
               const data = await resp.json();
               sessionId.value = data.session_id || sessionId.value;
-              assistantMsg.content = data.reply || "（无回复）";
+              assistantMsg.content = data.reply || "（无回复�?;
             } catch (err) {
               if (!assistantMsg.content) {
-                assistantMsg.content = "抱歉，我暂时无法连接到大脑（后端服务）。请检查网络或服务状态。";
+                assistantMsg.content = "抱歉，我暂时无法连接到大脑（后端服务）。请检查网络或服务状态�?;
               }
               error.value = err?.message || streamErr?.message || "请求失败";
             }
@@ -845,3 +847,5 @@
 </body>
 
 </html>
+
+
