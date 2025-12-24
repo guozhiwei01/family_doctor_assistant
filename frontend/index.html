@@ -923,10 +923,13 @@
 
         const storedApiBase = localStorage.getItem("apiBase");
 
-        // Default to backend server; fall back to stored value or user override via UI
-        const defaultApiBase = "http://127.0.0.1:8000";
+        // Auto-detect API base: use localhost for local dev, otherwise use current origin
+        const isLocalDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        const defaultApiBase = isLocalDev ? "http://127.0.0.1:8000" : window.location.origin;
 
-        const apiBase = ref(storedApiBase || defaultApiBase);
+        // In production, ignore stored localhost addresses
+        const isStoredLocalhost = storedApiBase && (storedApiBase.includes('127.0.0.1') || storedApiBase.includes('localhost'));
+        const apiBase = ref((!isLocalDev && isStoredLocalhost) ? defaultApiBase : (storedApiBase || defaultApiBase));
 
         const sessionId = ref(`web-${Date.now()}`);
 
