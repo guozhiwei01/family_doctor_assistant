@@ -132,7 +132,15 @@
     createApp({
       setup() {
         const theme = ref(localStorage.getItem("theme") || "light");
-        const apiBase = ref(localStorage.getItem("apiBase") || "http://127.0.0.1:8000");
+
+        // Auto-detect API base: use localhost for local dev, otherwise use current origin
+        const isLocalDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        const defaultApiBase = isLocalDev ? "http://127.0.0.1:8000" : window.location.origin;
+        const storedApiBase = localStorage.getItem("apiBase");
+        // In production, ignore stored localhost addresses
+        const isStoredLocalhost = storedApiBase && (storedApiBase.includes('127.0.0.1') || storedApiBase.includes('localhost'));
+        const apiBase = ref((!isLocalDev && isStoredLocalhost) ? defaultApiBase : (storedApiBase || defaultApiBase));
+
         const phone = ref(localStorage.getItem("authPhone") || "");
         const password = ref("");
         const error = ref("");
