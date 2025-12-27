@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Protocol, Union
 from collections.abc import AsyncIterator
 
-from app.config import Settings
+from app.core.config import Settings
 
 
 class LLMClientError(Exception):
@@ -15,6 +15,7 @@ class LLMCapabilityError(ValueError):
 
 
 class LLMClientProtocol(Protocol):
+    
     """Protocol that all LLM clients must implement."""
     
     provider: str

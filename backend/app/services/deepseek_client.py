@@ -7,7 +7,7 @@ import httpx
 from openai import AsyncOpenAI
 from openai import APIConnectionError, APITimeoutError, RateLimitError, APIStatusError
 
-from app.config import Settings
+from app.core.config import Settings
 from app.services.llm_client import LLMClientError, LLMCapabilityError
 
 

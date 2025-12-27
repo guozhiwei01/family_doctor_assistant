@@ -1,0 +1,5 @@
+from app.api.v1.capabilities_router import router as capabilities_router
+from app.api.v1.chat_router import router as chat_router
+from app.api.v1.user_router import router as user_router
+
+__all__ = ["capabilities_router", "chat_router", "user_router"]

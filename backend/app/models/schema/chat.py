@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class ImageData(BaseModel):
     """Image data for multimodal requests."""
     model_config = ConfigDict(extra="ignore")
-    
+
     data: str = Field(..., description="Base64 encoded image data")
     mime_type: str = Field(default="image/jpeg", description="MIME type of the image")
 
@@ -34,3 +34,31 @@ class ChatRequest(BaseModel):
     user_phone: str | None = Field(default=None, description="Optional user phone for association.")
     images: list[ImageData] = Field(default_factory=list, description="Optional images for multimodal input.")
     options: ChatOptions = Field(default_factory=ChatOptions, description="Optional generation toggles.")
+
+
+class ChatMeta(BaseModel):
+    request_id: str = Field(..., description="Unique request identifier for tracing.")
+    model: str | None = Field(default=None, description="Model name used for generation.")
+    provider: str = Field(default="lmstudio", description="LLM provider identifier.")
+    latency_ms: float | None = Field(default=None, description="End-to-end latency in milliseconds.")
+
+
+class ChatResponse(BaseModel):
+    reply: str = Field(..., description="Assistant response text.")
+    session_id: str | None = Field(default=None, description="Session identifier echoed back.")
+    meta: ChatMeta = Field(..., description="Metadata for tracing and observability.")
+
+
+class ChatHistoryItem(BaseModel):
+    id: int
+    session_id: str | None = None
+    user_message: str
+    assistant_message: str
+    model: str | None = None
+    provider: str | None = None
+    status: str | None = None
+    created_at: str
+
+
+class ChatHistoryResponse(BaseModel):
+    items: list[ChatHistoryItem]

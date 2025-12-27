@@ -2,25 +2,46 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+import os
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[3]
+
+
+def load_env_file(filename: str = ".env") -> None:
+    """Load repo-level .env without overriding existing environment variables."""
+    current = Path(__file__).resolve()
+    env_path: Path | None = None
+    for parent in [current.parent, *current.parents]:
+        candidate = parent / filename
+        if candidate.exists():
+            env_path = candidate
+            break
+    if env_path is None:
+        return
+
+    for line in env_path.read_text(encoding="utf-8").splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#") or "=" not in stripped:
+            continue
+        key, value = stripped.split("=", 1)
+        os.environ.setdefault(key, value)
 
 
 class Settings(BaseSettings):
     # Provider selection: openai, lmstudio, gemini, deepseek
     llm_provider: str = Field(default="lmstudio", alias="LLM_PROVIDER")
-    
+
     # Common settings
     llm_timeout: float = Field(default=30.0, alias="LLM_TIMEOUT", gt=0)
     llm_max_retries: int = Field(default=2, alias="LLM_MAX_RETRIES", ge=0)
-    
+
     # OpenAI configuration
     openai_api_key: str | None = Field(default=None, alias="OPENAI_API_KEY")
     openai_model: str = Field(default="gpt-4o-mini", alias="OPENAI_MODEL")
-    
+
     # LM Studio / Local OpenAI-compatible configuration
     llm_base_url: str | None = Field(default=None, alias="LLM_BASE_URL")
     llm_model: str | None = Field(default=None, alias="LLM_MODEL")
@@ -30,7 +51,7 @@ class Settings(BaseSettings):
     deepseek_api_key: str | None = Field(default=None, alias="DEEPSEEK_API_KEY")
     deepseek_model: str = Field(default="deepseek-chat", alias="DEEPSEEK_MODEL")
     deepseek_base_url: str = Field(default="https://api.deepseek.com", alias="DEEPSEEK_BASE_URL")
-    
+
     # Google Gemini configuration
     gemini_api_key: str | None = Field(default=None, alias="GEMINI_API_KEY")
     gemini_model: str = Field(default="models/gemini-3-flash-preview", alias="GEMINI_MODEL")
@@ -40,7 +61,7 @@ class Settings(BaseSettings):
         default=REPO_ROOT / "backend" / "config" / "model_capabilities.json",
         alias="MODEL_CAPABILITIES_PATH",
     )
-    
+
     # Feature flags
     enable_rag: bool = Field(default=False, alias="ENABLE_RAG")
     enable_tools: bool = Field(default=False, alias="ENABLE_TOOLS")

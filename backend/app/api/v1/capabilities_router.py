@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Request
 
+from app.core.exceptions import SettingsNotInitializedError
 from app.services.model_capabilities import get_capabilities
 
 router = APIRouter(prefix="/capabilities", tags=["capabilities"])
@@ -10,7 +11,7 @@ router = APIRouter(prefix="/capabilities", tags=["capabilities"])
 def _require_settings(request: Request):
     settings = getattr(request.app.state, "settings", None)
     if settings is None:
-        raise HTTPException(status_code=500, detail="Settings not initialized")
+        raise SettingsNotInitializedError("Settings not initialized")
     return settings
 
 

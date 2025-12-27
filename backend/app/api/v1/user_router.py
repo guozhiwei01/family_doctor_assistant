@@ -2,15 +2,17 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
 
-from app.schemas.auth import LoginRequest, LoginResponse, RegisterRequest, RegisterResponse
-from app.services.auth_service import create_session_token, register_user, verify_login
+from app.core.exceptions import SettingsNotInitializedError
+from app.models.schema.user import LoginRequest, LoginResponse, RegisterRequest, RegisterResponse
+from app.services.user_service import create_session_token, register_user, verify_login
 
 
 def _require_settings(request: Request):
     settings = getattr(request.app.state, "settings", None)
     if settings is None:
-        raise HTTPException(status_code=500, detail="Settings not initialized")
+        raise SettingsNotInitializedError("Settings not initialized")
     return settings
+
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 

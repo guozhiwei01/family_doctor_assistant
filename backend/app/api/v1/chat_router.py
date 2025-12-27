@@ -8,12 +8,11 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from app.observability.logger import log_event
-from app.schemas import ChatHistoryResponse, ChatMeta, ChatRequest, ChatResponse
+from app.core.exceptions import SettingsNotInitializedError
+from app.models.schema.chat import ChatHistoryResponse, ChatMeta, ChatRequest, ChatResponse
 from app.services import chat_service
 from app.services.llm_client import LLMCapabilityError, LLMClient, LLMClientError
-from app.services.db import insert_chat, list_chats, list_session_chats
-from app.routers.deps import require_auth_phone
+from app.api.v1.deps import require_auth_phone
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -21,7 +20,7 @@ router = APIRouter(prefix="/chat", tags=["chat"])
 def _require_settings(request: Request):
     settings = getattr(request.app.state, "settings", None)
     if settings is None:
-        raise HTTPException(status_code=500, detail="Settings not initialized")
+        raise SettingsNotInitializedError("Settings not initialized")
     return settings
 
 
@@ -67,7 +66,7 @@ def _build_history_messages(
         return []
 
     include_cancelled = bool(payload.options.continue_from_last)
-    history_items = list_session_chats(
+    history_items = chat_service.list_session_chats(
         settings,
         phone=auth_phone,
         session_id=payload.session_id,
@@ -85,7 +84,7 @@ def _build_history_messages(
 
 def _resolve_user_message(payload: ChatRequest, history_messages: list[dict[str, str]]) -> str:
     if payload.options.continue_from_last and history_messages:
-        return "è¯·ä»Žä¸Šæ¬¡åŠ©æ‰‹å›žç­”çš„æœ«å°¾ç»§ç»­ï¼Œä¿æŒåŽŸæœ¬è¯­è¨€å’Œæ ¼å¼ï¼Œä¸è¦é‡å¤å·²è¾“å‡ºå†…å®¹ï¼Œä¸è¦å¯’æš„ã€‚"
+        return "¨¨¡¥¡¤?????????????¡ë?????-¡±???????¡ã???¡ì??-???????????????¨¨¡¥-¨¨¡§€?¡¯?????????????¨¨|?¨¦???¡è??¡¤2¨¨?¡°??o??¡­??1??????¨¨|??¡¥¡¯????€?"
     return payload.message
 
 
@@ -127,7 +126,7 @@ async def chat(
         provider=meta.get("provider", "lmstudio"),
         latency_ms=round(latency_ms, 2),
     )
-    insert_chat(
+    chat_service.record_chat(
         settings,
         phone=auth_phone,
         session_id=payload.session_id,
@@ -136,12 +135,6 @@ async def chat(
         model=meta.get("model"),
         provider=meta.get("provider", "lmstudio"),
         status="completed",
-    )
-    log_event(
-        "chat.completed",
-        request_id=request_id,
-        path=str(request.url.path),
-        latency_ms=latency_ms,
     )
     return ChatResponse(reply=reply, session_id=payload.session_id, meta=response_meta)
 
@@ -156,8 +149,6 @@ async def chat_stream(
     llm_client = _require_llm_client(request)
     request_id = _get_request_id(request)
     start = time.perf_counter()
-
-    print(f"[DEBUG] Stream request received: {payload.message[:50]}...")
 
     try:
         history_messages = _build_history_messages(
@@ -174,11 +165,9 @@ async def chat_stream(
             llm_client=llm_client,
             messages=messages,
         )
-        print(f"[DEBUG] Got stream object: {type(stream)}")
     except LLMCapabilityError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except LLMClientError as exc:
-        print(f"[DEBUG] LLMClientError: {exc}")
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     meta_event = {
@@ -188,38 +177,30 @@ async def chat_stream(
     }
 
     async def event_stream():
-        print("[DEBUG] Starting event_stream generator")
         yield _sse("meta", meta_event)
-        print("[DEBUG] Sent meta event")
-        
+
         collected: list[str] = []
-        chunk_count = 0
         cancelled = False
         try:
             async for chunk in stream:
                 if await request.is_disconnected():
                     cancelled = True
-                    print("[DEBUG] Client disconnected; stopping stream")
                     break
                 if chunk:
-                    chunk_count += 1
                     collected.append(chunk)
-                    print(f"[DEBUG] Chunk {chunk_count}: {chunk[:30] if len(chunk) > 30 else chunk}")
                     yield _sse("delta", {"content": chunk})
-        except Exception as e:
-            print(f"[DEBUG] Error in stream: {e}")
-            yield _sse("delta", {"content": f"\n\n[Error: {e}]"})
+        except Exception as exc:
+            yield _sse("delta", {"content": f"\n\n[Error: {exc}]"})
         finally:
             if hasattr(stream, "aclose"):
                 try:
                     await stream.aclose()
                 except Exception:
                     pass
-        
+
         latency_ms = (time.perf_counter() - start) * 1000
-        print(f"[DEBUG] Stream complete. Total chunks: {chunk_count}, Latency: {latency_ms:.2f}ms")
         if cancelled:
-            insert_chat(
+            chat_service.record_chat(
                 settings,
                 phone=auth_phone,
                 session_id=payload.session_id,
@@ -229,14 +210,8 @@ async def chat_stream(
                 provider=meta.get("provider", "lmstudio"),
                 status="cancelled",
             )
-            log_event(
-                "chat.stream.cancelled",
-                request_id=request_id,
-                path=str(request.url.path),
-                latency_ms=latency_ms,
-            )
             return
-        insert_chat(
+        chat_service.record_chat(
             settings,
             phone=auth_phone,
             session_id=payload.session_id,
@@ -247,12 +222,6 @@ async def chat_stream(
             status="completed",
         )
         yield _sse("done", {"latency_ms": round(latency_ms, 2)})
-        log_event(
-            "chat.stream.completed",
-            request_id=request_id,
-            path=str(request.url.path),
-            latency_ms=latency_ms,
-        )
 
     return StreamingResponse(event_stream(), media_type="text/event-stream")
 
@@ -265,5 +234,5 @@ async def chat_history(
     auth_phone: str = Depends(require_auth_phone),
 ) -> ChatHistoryResponse:
     settings = _require_settings(request)
-    items = list_chats(settings, phone=auth_phone, limit=min(limit, 200), offset=max(offset, 0))
+    items = chat_service.list_chats(settings, phone=auth_phone, limit=min(limit, 200), offset=max(offset, 0))
     return ChatHistoryResponse(items=items)

@@ -4,13 +4,13 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
-from app.config import get_settings
-from app.middleware.request_id import RequestIdMiddleware
-from app.routers import auth, capabilities, chat, kb, ws
+from app.api.v1 import capabilities_router, chat_router, user_router
+from app.core.config import get_settings, load_env_file
+from app.core.database import init_db
+from app.core.exceptions import SettingsNotInitializedError
 from app.services.llm_client import create_llm_client
-from app.services.db import init_db
-from app.services.env_loader import load_env_file
 
 # Load repo-level .env if present (does not override existing environment vars).
 load_env_file()
@@ -43,6 +43,11 @@ def create_app() -> FastAPI:
         version="0.1.0",
         lifespan=lifespan,
     )
+
+    @application.exception_handler(SettingsNotInitializedError)
+    async def handle_settings_error(_request, _exc: SettingsNotInitializedError):
+        return JSONResponse(status_code=500, content={"detail": "Settings not initialized"})
+
     application.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -50,12 +55,9 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    application.add_middleware(RequestIdMiddleware)
-    application.include_router(auth.router, prefix="/api/v1")
-    application.include_router(chat.router, prefix="/api/v1")
-    application.include_router(capabilities.router, prefix="/api/v1")
-    application.include_router(kb.router, prefix="/api/v1")
-    application.include_router(ws.router)
+    application.include_router(user_router, prefix="/api/v1")
+    application.include_router(chat_router, prefix="/api/v1")
+    application.include_router(capabilities_router, prefix="/api/v1")
     return application
 
 

@@ -3,8 +3,9 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from typing import Any
 
-from app.config import Settings
-from app.schemas.request import ChatOptions, ChatRequest
+from app.core.config import Settings
+from app.repositories import chat_repository
+from app.models.schema.chat import ChatOptions, ChatRequest
 from app.services.llm_client import LLMCapabilityError, LLMClient, create_llm_client
 from app.services.model_capabilities import supports_images
 
@@ -121,3 +122,51 @@ async def stream_reply(
         "provider": client.provider,
     }
     return stream, metadata
+
+
+def record_chat(
+    settings: Settings,
+    *,
+    phone: str | None,
+    session_id: str | None,
+    user_message: str,
+    assistant_message: str,
+    model: str | None,
+    provider: str | None,
+    status: str = "completed",
+) -> None:
+    chat_repository(settings).insert_chat(
+        phone=phone,
+        session_id=session_id,
+        user_message=user_message,
+        assistant_message=assistant_message,
+        model=model,
+        provider=provider,
+        status=status,
+    )
+
+
+def list_chats(
+    settings: Settings,
+    *,
+    phone: str,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[dict[str, Any]]:
+    return chat_repository(settings).list_chats(phone=phone, limit=limit, offset=offset)
+
+
+def list_session_chats(
+    settings: Settings,
+    *,
+    phone: str,
+    session_id: str,
+    limit: int = 20,
+    include_cancelled: bool = False,
+) -> list[dict[str, Any]]:
+    return chat_repository(settings).list_session_chats(
+        phone=phone,
+        session_id=session_id,
+        limit=limit,
+        include_cancelled=include_cancelled,
+    )

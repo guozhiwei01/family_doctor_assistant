@@ -6,7 +6,7 @@ import hmac
 import json
 import time
 
-from app.config import Settings
+from app.core.config import Settings
 
 
 def _b64url_encode(data: bytes) -> str:

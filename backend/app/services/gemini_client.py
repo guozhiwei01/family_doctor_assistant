@@ -6,7 +6,7 @@ from typing import Any
 from google import genai
 from google.genai import types
 
-from app.config import Settings
+from app.core.config import Settings
 
 
 class GeminiClientError(Exception):
@@ -41,7 +41,7 @@ class GeminiClient:
         request_id: str,
         images: list[dict] | None = None,
     ) -> str | AsyncIterator[str]:
-        model_name = self.resolve_model(model)
+        model_name = self..(model)
         
         # Convert OpenAI-style messages to Gemini format with images
         gemini_contents = self._convert_messages(messages, images)
