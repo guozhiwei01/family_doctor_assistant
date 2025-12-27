@@ -1,0 +1,95 @@
+body {
+
+      background-color: #f8fafc;
+
+    }
+
+
+
+    .scrollbar-hide::-webkit-scrollbar {
+
+      display: none;
+
+    }
+
+
+
+    .scrollbar-hide {
+
+      -ms-overflow-style: none;
+
+      scrollbar-width: none;
+
+    }
+
+
+
+    .message-enter-active,
+
+    .message-leave-active {
+
+      transition: all 0.3s ease;
+
+    }
+
+
+
+    .message-enter-from,
+
+    .message-leave-to {
+
+      opacity: 0;
+
+      transform: translateY(10px);
+
+    }
+
+
+
+    .typing-dot {
+
+      animation: typing 1.4s infinite ease-in-out both;
+
+    }
+
+
+
+    .typing-dot:nth-child(1) {
+
+      animation-delay: -0.32s;
+
+    }
+
+
+
+    .typing-dot:nth-child(2) {
+
+      animation-delay: -0.16s;
+
+    }
+
+
+
+    @keyframes typing {
+
+
+
+      0%,
+
+      80%,
+
+      100% {
+
+        transform: scale(0);
+
+      }
+
+
+
+      40% {
+
+        transform: scale(1);
+
+      }
+
+    }
