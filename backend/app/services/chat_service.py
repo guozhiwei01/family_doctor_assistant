@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from typing import Any
 
+from opentelemetry import trace
+
 from backend.app.core.config import Settings
 from backend.app.repositories import chat_repository
 from backend.app.models.schema.chat import ChatOptions, ChatRequest
@@ -58,6 +60,28 @@ def _convert_images(payload: ChatRequest) -> list[dict] | None:
     return [{"data": img.data, "mime_type": img.mime_type} for img in payload.images]
 
 
+def _annotate_llm_span(
+    *,
+    provider: str,
+    model: str,
+    stream: bool,
+    temperature: float,
+    max_tokens: int | None,
+    images: list[dict] | None,
+) -> None:
+    span = trace.get_current_span()
+    if not span or not span.is_recording():
+        return
+    span.set_attribute("app.llm.provider.resolved", provider)
+    span.set_attribute("app.llm.model.resolved", model)
+    span.set_attribute("app.llm.stream", stream)
+    span.set_attribute("app.llm.temperature", temperature)
+    if max_tokens is not None:
+        span.set_attribute("app.llm.max_tokens", max_tokens)
+    if images is not None:
+        span.set_attribute("app.llm.images_count", len(images))
+
+
 async def generate_reply(
     payload: ChatRequest,
     *,
@@ -74,7 +98,16 @@ async def generate_reply(
         raise LLMCapabilityError(
             f"Images are not supported for provider={client.provider} model={model_name}."
         )
-    
+
+    _annotate_llm_span(
+        provider=client.provider,
+        model=model_name,
+        stream=False,
+        temperature=_resolve_temperature(options),
+        max_tokens=options.max_tokens,
+        images=images,
+    )
+
     reply = await client.chat(
         messages or _build_messages(payload.message),
         stream=False,
@@ -107,7 +140,16 @@ async def stream_reply(
         raise LLMCapabilityError(
             f"Images are not supported for provider={client.provider} model={model_name}."
         )
-    
+
+    _annotate_llm_span(
+        provider=client.provider,
+        model=model_name,
+        stream=True,
+        temperature=_resolve_temperature(options),
+        max_tokens=options.max_tokens,
+        images=images,
+    )
+
     stream = await client.chat(
         messages or _build_messages(payload.message),
         stream=True,

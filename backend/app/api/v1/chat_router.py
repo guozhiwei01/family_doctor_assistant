@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from backend.app.core.exceptions import SettingsNotInitializedError
+from backend.app.core.telemetry import add_span_event, set_span_attributes
 from backend.app.models.schema.chat import ChatHistoryResponse, ChatMeta, ChatRequest, ChatResponse
 from backend.app.services import chat_service
 from backend.app.services.llm_client import LLMCapabilityError, LLMClient, LLMClientError
@@ -110,6 +111,14 @@ async def chat(
         )
         user_message = _resolve_user_message(payload, history_messages)
         messages = history_messages + [{"role": "user", "content": user_message}]
+
+        # 记录 LLM 调用开始
+        add_span_event("llm.call.start", {
+            "user_message": user_message[:500],
+            "history_count": len(history_messages),
+            "session_id": str(payload.session_id) if payload.session_id else None,
+        })
+
         reply, meta = await chat_service.generate_reply(
             payload,
             request_id=request_id,
@@ -117,12 +126,32 @@ async def chat(
             llm_client=llm_client,
             messages=messages,
         )
+
+        # 记录 LLM 响应
+        add_span_event("llm.call.complete", {
+            "reply_preview": reply[:500] if reply else "",
+            "reply_length": len(reply) if reply else 0,
+            "model": meta.get("model"),
+            "provider": meta.get("provider"),
+        })
+
     except LLMCapabilityError as exc:
+        add_span_event("llm.call.error", {"error": str(exc), "type": "capability"})
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except LLMClientError as exc:
+        add_span_event("llm.call.error", {"error": str(exc), "type": "client"})
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     latency_ms = (time.perf_counter() - start) * 1000
+
+    # 设置响应相关的 span 属性
+    set_span_attributes({
+        "app.response.reply_length": len(reply) if reply else 0,
+        "app.llm.model": meta.get("model"),
+        "app.llm.provider": meta.get("provider", "lmstudio"),
+        "app.llm.latency_ms": round(latency_ms, 2),
+    })
+
     response_meta = ChatMeta(
         request_id=request_id,
         model=meta.get("model"),
@@ -238,4 +267,17 @@ async def chat_history(
 ) -> ChatHistoryResponse:
     settings = _require_settings(request)
     items = chat_service.list_chats(settings, phone=auth_phone, limit=min(limit, 200), offset=max(offset, 0))
+
+    # 记录查询结果
+    set_span_attributes({
+        "app.history.count": len(items),
+        "app.history.limit": limit,
+        "app.history.offset": offset,
+    })
+    add_span_event("chat.history.loaded", {
+        "count": len(items),
+        "limit": limit,
+        "offset": offset,
+    })
+
     return ChatHistoryResponse(items=items)

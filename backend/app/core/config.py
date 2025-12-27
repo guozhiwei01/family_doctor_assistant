@@ -72,6 +72,13 @@ class Settings(BaseSettings):
     auth_token_secret: str = Field(default="dev-secret", alias="AUTH_TOKEN_SECRET")
     auth_token_ttl_seconds: int = Field(default=86400, alias="AUTH_TOKEN_TTL_SECONDS", ge=60)
 
+    # OpenTelemetry tracing
+    otel_enabled: bool = Field(default=False, alias="OTEL_ENABLED")
+    otel_service_name: str = Field(default="kidney-care-assistant", alias="OTEL_SERVICE_NAME")
+    otel_exporter_otlp_endpoint: str | None = Field(default=None, alias="OTEL_EXPORTER_OTLP_ENDPOINT")
+    otel_exporter_otlp_protocol: str = Field(default="grpc", alias="OTEL_EXPORTER_OTLP_PROTOCOL")
+    otel_sample_rate: float = Field(default=1.0, alias="OTEL_SAMPLE_RATE", ge=0.0, le=1.0)
+
     model_config = SettingsConfigDict(
         env_file=REPO_ROOT / ".env",
         env_file_encoding="utf-8",
