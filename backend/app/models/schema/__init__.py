@@ -1,4 +1,4 @@
-from app.models.schema.chat import (
+from backend.app.models.schema.chat import (
     ChatHistoryItem,
     ChatHistoryResponse,
     ChatMeta,
@@ -7,7 +7,7 @@ from app.models.schema.chat import (
     ChatResponse,
     ImageData,
 )
-from app.models.schema.user import LoginRequest, LoginResponse, RegisterRequest, RegisterResponse
+from backend.app.models.schema.user import LoginRequest, LoginResponse, RegisterRequest, RegisterResponse
 
 __all__ = [
     "ChatHistoryItem",

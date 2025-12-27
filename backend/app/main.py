@@ -6,11 +6,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.v1 import capabilities_router, chat_router, user_router
-from app.core.config import get_settings, load_env_file
-from app.core.database import init_db
-from app.core.exceptions import SettingsNotInitializedError
-from app.services.llm_client import create_llm_client
+from backend.app.api.v1 import capabilities_router, chat_router, user_router
+from backend.app.core.config import get_settings, load_env_file
+from backend.app.core.database import init_db
+from backend.app.core.exceptions import SettingsNotInitializedError
+from backend.app.services.llm_client import create_llm_client
 
 # Load repo-level .env if present (does not override existing environment vars).
 load_env_file()

@@ -1,8 +1,8 @@
-from app.core.config import Settings
-from app.core.database import init_db
-from app.repositories.chat_repository import ChatRepository
-from app.repositories.interfaces import ChatRepositoryProtocol, UserRepositoryProtocol
-from app.repositories.user_repository import UserRepository
+from backend.app.core.config import Settings
+from backend.app.core.database import init_db
+from backend.app.repositories.chat_repository import ChatRepository
+from backend.app.repositories.interfaces import ChatRepositoryProtocol, UserRepositoryProtocol
+from backend.app.repositories.user_repository import UserRepository
 
 
 def user_repository(settings: Settings) -> UserRepositoryProtocol:

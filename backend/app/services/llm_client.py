@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Protocol, Union
 from collections.abc import AsyncIterator
 
-from app.core.config import Settings
+from backend.app.core.config import Settings
 
 
 class LLMClientError(Exception):
@@ -70,16 +70,16 @@ def create_llm_client(settings: Settings) -> LLMClient:
     provider = settings.llm_provider.lower()
     
     if provider == "gemini":
-        from app.services.gemini_client import GeminiClient
+        from backend.app.services.gemini_client import GeminiClient
         return GeminiClient(settings)
     elif provider == "openai":
-        from app.services.openai_client import OpenAIClient
+        from backend.app.services.openai_client import OpenAIClient
         return OpenAIClient(settings)
     elif provider == "lmstudio":
-        from app.services.lmstudio_client import LMStudioClient
+        from backend.app.services.lmstudio_client import LMStudioClient
         return LMStudioClient(settings)
     elif provider == "deepseek":
-        from app.services.deepseek_client import DeepSeekClient
+        from backend.app.services.deepseek_client import DeepSeekClient
         return DeepSeekClient(settings)
     else:
         raise LLMClientError(

@@ -5,9 +5,9 @@ from typing import Any
 
 from sqlmodel import Session, select
 
-from app.core.config import Settings
-from app.core.database import get_engine
-from app.models.orm.user import User
+from backend.app.core.config import Settings
+from backend.app.core.database import get_engine
+from backend.app.models.orm.user import User
 
 
 class UserRepository:

@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from fastapi import HTTPException, Request
 
-from app.core.exceptions import SettingsNotInitializedError
-from app.services.auth_tokens import verify_token
+from backend.app.core.exceptions import SettingsNotInitializedError
+from backend.app.services.auth_tokens import verify_token
 
 
 def require_auth_phone(request: Request) -> str:

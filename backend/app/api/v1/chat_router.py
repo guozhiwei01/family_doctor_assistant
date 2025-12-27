@@ -8,11 +8,11 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from app.core.exceptions import SettingsNotInitializedError
-from app.models.schema.chat import ChatHistoryResponse, ChatMeta, ChatRequest, ChatResponse
-from app.services import chat_service
-from app.services.llm_client import LLMCapabilityError, LLMClient, LLMClientError
-from app.api.v1.deps import require_auth_phone
+from backend.app.core.exceptions import SettingsNotInitializedError
+from backend.app.models.schema.chat import ChatHistoryResponse, ChatMeta, ChatRequest, ChatResponse
+from backend.app.services import chat_service
+from backend.app.services.llm_client import LLMCapabilityError, LLMClient, LLMClientError
+from backend.app.api.v1.deps import require_auth_phone
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 
@@ -84,7 +84,10 @@ def _build_history_messages(
 
 def _resolve_user_message(payload: ChatRequest, history_messages: list[dict[str, str]]) -> str:
     if payload.options.continue_from_last and history_messages:
-        return "¨¨¡¥¡¤?????????????¡ë?????-¡±???????¡ã???¡ì??-???????????????¨¨¡¥-¨¨¡§€?¡¯?????????????¨¨|?¨¦???¡è??¡¤2¨¨?¡°??o??¡­??1??????¨¨|??¡¥¡¯????€?"
+        return (
+            "Continue from the last assistant reply in this session. "
+            "Keep the same language and format, and do not repeat previous content."
+        )
     return payload.message
 
 

@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
 
-from app.core.exceptions import SettingsNotInitializedError
-from app.models.schema.user import LoginRequest, LoginResponse, RegisterRequest, RegisterResponse
-from app.services.user_service import create_session_token, register_user, verify_login
+from backend.app.core.exceptions import SettingsNotInitializedError
+from backend.app.models.schema.user import LoginRequest, LoginResponse, RegisterRequest, RegisterResponse
+from backend.app.services.user_service import create_session_token, register_user, verify_login
 
 
 def _require_settings(request: Request):

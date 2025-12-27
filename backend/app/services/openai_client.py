@@ -6,7 +6,7 @@ from typing import Any
 import httpx
 from openai import APIConnectionError, APITimeoutError, AsyncOpenAI, OpenAIError
 
-from app.core.config import Settings
+from backend.app.core.config import Settings
 
 
 class LLMClientError(Exception):

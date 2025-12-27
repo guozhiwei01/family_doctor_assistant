@@ -3,11 +3,11 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from typing import Any
 
-from app.core.config import Settings
-from app.repositories import chat_repository
-from app.models.schema.chat import ChatOptions, ChatRequest
-from app.services.llm_client import LLMCapabilityError, LLMClient, create_llm_client
-from app.services.model_capabilities import supports_images
+from backend.app.core.config import Settings
+from backend.app.repositories import chat_repository
+from backend.app.models.schema.chat import ChatOptions, ChatRequest
+from backend.app.services.llm_client import LLMCapabilityError, LLMClient, create_llm_client
+from backend.app.services.model_capabilities import supports_images
 
 DEFAULT_TEMPERATURE = 0.3
 

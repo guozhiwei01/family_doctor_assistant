@@ -6,9 +6,9 @@ import secrets
 from dataclasses import dataclass
 from datetime import datetime
 
-from app.core.config import Settings
-from app.repositories import UserRepositoryProtocol, user_repository
-from app.services.auth_tokens import create_token
+from backend.app.core.config import Settings
+from backend.app.repositories import UserRepositoryProtocol, user_repository
+from backend.app.services.auth_tokens import create_token
 
 
 def _hash_password(password: str, *, salt: bytes | None = None) -> tuple[str, str]:

@@ -6,9 +6,9 @@ from typing import Any
 from sqlalchemy import event
 from sqlmodel import SQLModel, create_engine
 
-from app.core.config import Settings
-from app.models.orm.chat import Chat
-from app.models.orm.user import User
+from backend.app.core.config import Settings
+from backend.app.models.orm.chat import Chat
+from backend.app.models.orm.user import User
 
 _ENGINE_BY_PATH: dict[Path, Any] = {}
 

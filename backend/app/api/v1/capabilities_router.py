@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 
-from app.core.exceptions import SettingsNotInitializedError
-from app.services.model_capabilities import get_capabilities
+from backend.app.core.exceptions import SettingsNotInitializedError
+from backend.app.services.model_capabilities import get_capabilities
 
 router = APIRouter(prefix="/capabilities", tags=["capabilities"])
 
