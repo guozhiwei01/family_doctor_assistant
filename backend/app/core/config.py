@@ -66,7 +66,10 @@ class Settings(BaseSettings):
     enable_rag: bool = Field(default=False, alias="ENABLE_RAG")
     enable_tools: bool = Field(default=False, alias="ENABLE_TOOLS")
     data_dir: Path = Field(default=REPO_ROOT / "data", alias="DATA_DIR")
-    db_path: Path = Field(default=REPO_ROOT / "backend" / "data" / "app.db", alias="DB_PATH")
+    database_url: str = Field(
+        default="postgresql+psycopg://postgres:postgres@localhost:5432/kidney_care",
+        alias="DATABASE_URL",
+    )
 
     # Auth token settings
     auth_token_secret: str = Field(default="dev-secret", alias="AUTH_TOKEN_SECRET")

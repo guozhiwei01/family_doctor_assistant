@@ -22,5 +22,8 @@ uvicorn backend.app.main:app --reload
 ## Environment
 Copy .env.example (if present) to .env and adjust.
 
+## Database
+Set `DATABASE_URL` to a Postgres DSN (example: `postgresql+psycopg://postgres:postgres@localhost:5432/kidney_care`).
+
 ## Tests
 No tests included currently.
