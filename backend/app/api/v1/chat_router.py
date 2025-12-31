@@ -7,9 +7,12 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
+from sqlmodel import Session, select
 
+from backend.app.core.database import get_engine
 from backend.app.core.exceptions import SettingsNotInitializedError
 from backend.app.core.telemetry import add_span_event, set_span_attributes
+from backend.app.models.orm.rag import RagUserTenant
 from backend.app.models.schema.chat import ChatHistoryResponse, ChatMeta, ChatRequest, ChatResponse
 from backend.app.services import chat_service
 from backend.app.services.llm_client import LLMCapabilityError, LLMClient, LLMClientError
@@ -92,6 +95,16 @@ def _resolve_user_message(payload: ChatRequest, history_messages: list[dict[str,
     return payload.message
 
 
+def _get_user_tenant_id(auth_phone: str, session: Session) -> int | None:
+    """
+    Get the default tenant_id for a user.
+    Returns the first tenant the user has access to, or None if no access.
+    """
+    stmt = select(RagUserTenant).where(RagUserTenant.phone == auth_phone).limit(1)
+    user_tenant = session.exec(stmt).first()
+    return user_tenant.tenant_id if user_tenant else None
+
+
 @router.post("", response_model=ChatResponse)
 async def chat(
     payload: ChatRequest,
@@ -119,13 +132,27 @@ async def chat(
             "session_id": str(payload.session_id) if payload.session_id else None,
         })
 
-        reply, meta = await chat_service.generate_reply(
-            payload,
-            request_id=request_id,
-            settings=settings,
-            llm_client=llm_client,
-            messages=messages,
-        )
+        # Get database session and tenant_id for RAG
+        session = None
+        tenant_id = None
+        if settings.enable_rag:
+            engine = get_engine(settings)
+            session = Session(engine)
+            tenant_id = _get_user_tenant_id(auth_phone, session)
+        
+        try:
+            reply, meta = await chat_service.generate_reply(
+                payload,
+                request_id=request_id,
+                settings=settings,
+                llm_client=llm_client,
+                messages=messages,
+                session=session,
+                tenant_id=tenant_id,
+            )
+        finally:
+            if session:
+                session.close()
 
         # 记录 LLM 响应
         add_span_event("llm.call.complete", {
@@ -190,12 +217,23 @@ async def chat_stream(
         )
         user_message = _resolve_user_message(payload, history_messages)
         messages = history_messages + [{"role": "user", "content": user_message}]
+        
+        # Get database session and tenant_id for RAG
+        session = None
+        tenant_id = None
+        if settings.enable_rag:
+            engine = get_engine(settings)
+            session = Session(engine)
+            tenant_id = _get_user_tenant_id(auth_phone, session)
+        
         stream, meta = await chat_service.stream_reply(
             payload,
             request_id=request_id,
             settings=settings,
             llm_client=llm_client,
             messages=messages,
+            session=session,
+            tenant_id=tenant_id,
         )
     except LLMCapabilityError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -229,6 +267,8 @@ async def chat_stream(
                     await stream.aclose()
                 except Exception:
                     pass
+            if session:
+                session.close()
 
         latency_ms = (time.perf_counter() - start) * 1000
         if cancelled:

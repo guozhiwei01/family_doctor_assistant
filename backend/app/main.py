@@ -6,7 +6,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from backend.app.api.v1 import capabilities_router, chat_router, user_router
+from backend.app.api.v1 import capabilities_router, chat_router, user_router, rag_router
+from backend.app.api.v1.rag_admin import admin_router as rag_admin_router
 from backend.app.core.config import get_settings, load_env_file
 from backend.app.core.database import init_db
 from backend.app.core.exceptions import SettingsNotInitializedError
@@ -63,6 +64,8 @@ def create_app() -> FastAPI:
     application.include_router(user_router, prefix="/api/v1")
     application.include_router(chat_router, prefix="/api/v1")
     application.include_router(capabilities_router, prefix="/api/v1")
+    application.include_router(rag_router, prefix="/api/v1")
+    application.include_router(rag_admin_router, prefix="/api/v1")  # Add tenant admin endpoints
     add_request_tracing_middleware(application, settings)
     instrument_fastapi_app(application, settings)
     return application

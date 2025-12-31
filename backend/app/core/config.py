@@ -82,6 +82,30 @@ class Settings(BaseSettings):
     otel_exporter_otlp_protocol: str = Field(default="grpc", alias="OTEL_EXPORTER_OTLP_PROTOCOL")
     otel_sample_rate: float = Field(default=1.0, alias="OTEL_SAMPLE_RATE", ge=0.0, le=1.0)
 
+
+    # ========== RAG 配置（新增）==========
+    # OpenAI
+    OPENAI_API_KEY: str = ""
+    EMBEDDING_MODEL: str = "BAAI/bge-m3"
+    LLM_MODEL: str = "gpt-4-turbo"
+    
+    # FAISS
+    FAISS_BASE_DIR: Path = Path("data/faiss")
+    UPLOAD_BASE_DIR: Path = Path("data/uploads")
+    
+    # Chunking
+    CHUNK_SIZE: int = 600
+    CHUNK_OVERLAP: int = 80
+    
+    # 检索
+    TOP_K: int = 10
+    TOP_K_MAX: int = 20
+    CONTEXT_MAX_TOKENS: int = 4000
+    MIN_SCORE: float = 0.2
+    
+    # Prompt
+    PROMPT_VERSION: str = "v1.0"
+
     model_config = SettingsConfigDict(
         env_file=REPO_ROOT / ".env",
         env_file_encoding="utf-8",
