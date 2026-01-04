@@ -17,7 +17,14 @@ createApp({
         // Auth
         const authPhone = ref(localStorage.getItem('authPhone') || '');
         const authToken = ref(localStorage.getItem('authToken') || '');
-        const apiBase = ref(localStorage.getItem('apiBase') || 'http://127.0.0.1:8000');
+
+        // Auto-detect API base: use localhost for local dev, otherwise use current origin
+        const isLocalDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        const defaultApiBase = isLocalDev ? 'http://127.0.0.1:8000' : window.location.origin;
+        const storedApiBase = localStorage.getItem('apiBase');
+        // In production, ignore stored localhost addresses
+        const isStoredLocalhost = storedApiBase && (storedApiBase.includes('127.0.0.1') || storedApiBase.includes('localhost'));
+        const apiBase = ref((!isLocalDev && isStoredLocalhost) ? defaultApiBase : (storedApiBase || defaultApiBase));
 
         // Icon rendering
         const renderIcons = () => {
