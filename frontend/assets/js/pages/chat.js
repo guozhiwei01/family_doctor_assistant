@@ -1233,6 +1233,12 @@ createApp({
       // Fetch tenants
       await fetchTenants();
 
+      // Check if user has any tenants
+      if (tenants.value.length === 0) {
+        error.value = "您尚未关联任何租户，请联系管理员分配租户权限。管理员可在数据库中执行：INSERT INTO rag_user_tenants (phone, tenant_id, role, created_at) VALUES ('您的手机号', 租户ID, 'member', NOW());";
+        return;
+      }
+
       // Fetch documents for current tenant
       if (currentTenantId.value) {
         await fetchDocuments();
